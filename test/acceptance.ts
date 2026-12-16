@@ -15,6 +15,7 @@ async function runTests() {
   await prisma.importException.deleteMany();
   await prisma.sourceRow.deleteMany();
   await prisma.importBatch.deleteMany();
+  await prisma.columnMapping.deleteMany();
   await prisma.supplier.deleteMany();
   await prisma.project.deleteMany();
   console.log("Database reset.\n");

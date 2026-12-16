@@ -19,9 +19,11 @@ export function classifySheet(
     return { sheetName, type: "multi-section" };
   }
 
-  // Order summary: single header row with date/cost/status columns
-  if (headerCandidates.length === 1) {
-    const headers = data[headerCandidates[0]].map((c) =>
+  // Order summary: a header row with date/cost columns (cost is the key signal
+  // that distinguishes an order-tracking sheet from a plain placement list)
+  if (headerCandidates.length >= 1) {
+    const headerRow = headerCandidates[0];
+    const headers = data[headerRow].map((c) =>
       String(c || "")
         .toLowerCase()
         .trim()
@@ -33,17 +35,12 @@ export function classifySheet(
       (h) => h.includes("cost") || h.includes("price") || h.includes("payment")
     );
     if (hasDate && hasCost) {
-      const context = detectContextFromHeaders(
-        data[headerCandidates[0]].map(String)
-      );
+      const context = detectContextFromHeaders(data[headerRow].map(String));
       return {
         sheetName,
         type: "order-summary",
-        headerRow: headerCandidates[0],
-        columns: mapColumns(
-          data[headerCandidates[0]].map(String),
-          context
-        ),
+        headerRow,
+        columns: mapColumns(data[headerRow].map(String), context),
       };
     }
   }

@@ -63,11 +63,20 @@ export async function deduplicateRows(
       continue;
     }
 
-    if (row.isSectionHeader) {
+    if (row.isSectionHeader && !row.isOrderSummary) {
       results.push({
         row,
         category: "excluded",
-        reason: "Section header / order summary",
+        reason: "Section header",
+      });
+      continue;
+    }
+
+    if (row.isOrderSummary) {
+      results.push({
+        row,
+        category: "awaiting-delivery",
+        reason: "Order summary record — cost/payment tracking",
       });
       continue;
     }

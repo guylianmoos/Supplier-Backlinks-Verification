@@ -74,6 +74,32 @@ const COLUMN_ALIASES: AliasGroup[] = [
     field: "serialNumber",
     aliases: ["sr#", "sr", "no", "no.", "#", "s.no", "s.no.", "row"],
   },
+  {
+    field: "orderDate",
+    aliases: ["date", "order date", "ordered", "order"],
+  },
+  {
+    field: "cost",
+    aliases: [
+      "cost",
+      "total cost",
+      "price",
+      "amount",
+      "total",
+      "payment",
+      "total price",
+    ],
+  },
+  {
+    field: "paymentStatus",
+    aliases: [
+      "payment status",
+      "paid",
+      "payment",
+      "invoice status",
+      "paid status",
+    ],
+  },
 ];
 
 function normalize(text: string): string {
@@ -128,7 +154,7 @@ export function mapColumns(
       if (header === "domain") continue;
     }
 
-    (mapping as Record<string, unknown>)[field] = colIndex;
+    (mapping as unknown as Record<string, unknown>)[field] = colIndex;
     mapping.confidence[field] = score;
     assigned.add(colIndex);
     fieldAssigned.add(field);

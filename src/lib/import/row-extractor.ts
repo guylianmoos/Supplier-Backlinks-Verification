@@ -204,6 +204,7 @@ function extractOrderSummary(
 ): ExtractedRow[] {
   const rows: ExtractedRow[] = [];
   const headerRow = classification.headerRow ?? 0;
+  const columns = classification.columns!;
   const headers = data[headerRow]?.map((c) => String(c || "")) || [];
 
   for (let i = headerRow + 1; i < data.length; i++) {
@@ -217,13 +218,31 @@ function extractOrderSummary(
       }
     });
 
+    const orderDate = parseOrderDateValue(row[columns.orderDate ?? -1]);
+    const totalCost = getStringValue(row, columns.cost) || undefined;
+    const paymentStatus = getStringValue(row, columns.paymentStatus) || undefined;
+    const status = getStringValue(row, columns.status) || undefined;
+    // "Order Name" column carries the human label used to distinguish orders
+    const orderLabel =
+      (original["Order Name"] ? String(original["Order Name"]).trim() : "") ||
+      undefined;
+
+    // Skip rows with no meaningful order data (trailing empties)
+    if (!orderDate && !totalCost && !orderLabel) continue;
+
     rows.push({
+      orderDate,
+      orderLabel,
+      totalCost,
+      paymentStatus,
+      status,
       sheetName: classification.sheetName,
       rowNumber: i + 1,
       originalValues: original,
       isTrafficOrder: false,
       isSubtotal: false,
-      isSectionHeader: true,
+      isSectionHeader: false,
+      isOrderSummary: true,
       sectionType: "order-header",
     });
   }
@@ -261,6 +280,26 @@ function extractTrafficRows(
   }
 
   return rows;
+}
+
+function parseOrderDateValue(val: unknown): string | undefined {
+  if (val === undefined || val === null || val === "") return undefined;
+
+  // Excel serial date number (days since 1899-12-30)
+  if (typeof val === "number" || /^\d{4,6}$/.test(String(val).trim())) {
+    const serial = Number(val);
+    if (serial > 20000 && serial < 60000) {
+      const ms = Math.round((serial - 25569) * 86400 * 1000);
+      const date = new Date(ms);
+      if (!isNaN(date.getTime())) return date.toISOString();
+    }
+  }
+
+  // Otherwise try to parse as a date string
+  const parsed = new Date(String(val).trim());
+  if (!isNaN(parsed.getTime())) return parsed.toISOString();
+
+  return undefined;
 }
 
 function getStringValue(row: unknown[], colIndex?: number): string | null {

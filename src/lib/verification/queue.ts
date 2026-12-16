@@ -1,12 +1,9 @@
 import { prisma } from "../db";
+import { getSetting } from "../settings";
 import { checkLive } from "./live-checker";
 import { checkGoogleIndexDirect, checkGoogleIndex } from "./google-checker";
 import { checkAhrefs } from "./ahrefs-checker";
 import type { CheckType, CheckResult, PlacementToCheck, VerificationProgress } from "./types";
-
-const DEFAULT_FRESHNESS_HOURS = 24 * 7; // 7 days
-const BATCH_SIZE = 10;
-const DELAY_BETWEEN_CHECKS_MS = 1000;
 
 interface QueueOptions {
   checkTypes?: CheckType[];
@@ -24,16 +21,23 @@ export async function runVerificationQueue(
   const {
     checkTypes = ["live", "google", "ahrefs"],
     placementIds,
-    freshnessHours = DEFAULT_FRESHNESS_HOURS,
-    batchSize = BATCH_SIZE,
+    batchSize,
     supplierId,
     projectId,
     onProgress,
   } = options;
 
+  const configuredBatchSize =
+    batchSize ?? (parseInt(await getSetting("verification.batchSize")) || 10);
+  const delayMs = parseInt(await getSetting("verification.delayMs")) || 1000;
+
   const results: Record<string, VerificationProgress> = {};
 
   for (const checkType of checkTypes) {
+    const freshnessHours =
+      options.freshnessHours ??
+      (parseInt(await getSetting(`freshness.${checkType}`)) || 168);
+
     const placements = await getPlacementsNeedingCheck(
       checkType,
       freshnessHours,
@@ -52,8 +56,8 @@ export async function runVerificationQueue(
     };
 
     // Process in batches
-    for (let i = 0; i < placements.length; i += batchSize) {
-      const batch = placements.slice(i, i + batchSize);
+    for (let i = 0; i < placements.length; i += configuredBatchSize) {
+      const batch = placements.slice(i, i + configuredBatchSize);
 
       await Promise.all(
         batch.map(async (placement) => {
@@ -70,8 +74,8 @@ export async function runVerificationQueue(
       );
 
       // Rate limiting between batches
-      if (i + batchSize < placements.length) {
-        await sleep(DELAY_BETWEEN_CHECKS_MS);
+      if (i + configuredBatchSize < placements.length) {
+        await sleep(delayMs);
       }
     }
 

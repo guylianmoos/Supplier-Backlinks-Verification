@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { requireRole, authErrorResponse } from "@/lib/auth";
 import { runVerificationQueue } from "@/lib/verification/queue";
 import type { CheckType } from "@/lib/verification/types";
 
@@ -7,6 +9,14 @@ let isRunning = false;
 let currentProgress: Record<string, unknown> = {};
 
 export async function POST(request: NextRequest) {
+  try {
+    await requireRole(await cookies(), "editor");
+  } catch (error) {
+    const authErr = authErrorResponse(error);
+    if (authErr) return authErr;
+    throw error;
+  }
+
   if (isRunning) {
     return NextResponse.json(
       { error: "Verification is already running", progress: currentProgress },

@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
+import { NextResponse } from "next/server";
 import { prisma } from "./db";
 import type { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 
@@ -59,6 +60,41 @@ export async function requireAuth(
   const user = await getSession(cookies);
   if (!user) throw new Error("Not authenticated");
   return user;
+}
+
+export class ForbiddenError extends Error {
+  constructor(message = "Insufficient permissions") {
+    super(message);
+    this.name = "ForbiddenError";
+  }
+}
+
+const ROLE_RANK: Record<string, number> = {
+  viewer: 1,
+  editor: 2,
+  admin: 3,
+};
+
+export async function requireRole(
+  cookies: ReadonlyRequestCookies,
+  minRole: "viewer" | "editor" | "admin"
+): Promise<{ id: string; email: string; name: string; role: string }> {
+  const user = await requireAuth(cookies);
+  if ((ROLE_RANK[user.role] ?? 0) < ROLE_RANK[minRole]) {
+    throw new ForbiddenError();
+  }
+  return user;
+}
+
+/** Maps an auth/role error to a NextResponse, or null if it's not an auth error. */
+export function authErrorResponse(error: unknown): NextResponse | null {
+  if (error instanceof ForbiddenError) {
+    return NextResponse.json({ error: error.message }, { status: 403 });
+  }
+  if (error instanceof Error && error.message === "Not authenticated") {
+    return NextResponse.json({ error: error.message }, { status: 401 });
+  }
+  return null;
 }
 
 export async function authenticate(

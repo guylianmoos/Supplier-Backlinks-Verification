@@ -5,6 +5,7 @@ import { extractRows } from "./row-extractor";
 import { deduplicateRows } from "./dedup-engine";
 import { normalizeUrl } from "./url-normalize";
 import { prisma } from "../db";
+import { assessCompliance } from "../compliance";
 import type {
   ImportPreview,
   ImportSummary,
@@ -77,7 +78,11 @@ export async function processUpload(
           linkType: result.row.linkType,
           status: result.row.status,
           orderDate: result.row.orderDate,
+          orderLabel: result.row.orderLabel,
           sectionType: result.row.sectionType,
+          totalCost: result.row.totalCost,
+          paymentStatus: result.row.paymentStatus,
+          isOrderSummary: result.row.isOrderSummary,
         }),
         category: result.category,
       },
@@ -86,9 +91,22 @@ export async function processUpload(
 
   const summary = computeSummary(dedupResults, 1, allSheets.length);
 
+  // Store column mappings in summary for later saving
+  const sheetMappings: Record<string, unknown> = {};
+  for (const sheet of allSheets) {
+    if (sheet.columns) {
+      sheetMappings[sheet.sheetName] = {
+        type: sheet.type,
+        headerRow: sheet.headerRow,
+        columns: sheet.columns,
+      };
+    }
+  }
+  const summaryWithMappings = { ...summary, _columnMappings: sheetMappings };
+
   await prisma.importBatch.update({
     where: { id: batch.id },
-    data: { summary: JSON.stringify(summary) },
+    data: { summary: JSON.stringify(summaryWithMappings) },
   });
 
   return {
@@ -123,6 +141,10 @@ export async function confirmImport(
   await prisma.$transaction(async (tx) => {
     for (const sourceRow of sourceRows) {
       const parsed = JSON.parse(sourceRow.parsedValues || "{}");
+      const originalValues = JSON.parse(sourceRow.originalValues || "{}");
+      const orderNotes = originalValues.Notes
+        ? String(originalValues.Notes)
+        : null;
 
       if (sourceRow.category === "new" && parsed.sourceUrl) {
         const normalizedSource = normalizeUrl(parsed.sourceUrl);
@@ -136,6 +158,10 @@ export async function confirmImport(
         });
 
         if (!existing) {
+          const compliance = assessCompliance(
+            parsed.sourceUrl,
+            parsed.targetUrl
+          );
           await tx.placement.create({
             data: {
               sourceUrl: parsed.sourceUrl,
@@ -146,6 +172,7 @@ export async function confirmImport(
               linkType: parsed.linkType || null,
               supplierId,
               projectId: projectId || null,
+              complianceStatus: compliance.status,
             },
           });
           placementsCreated++;
@@ -170,44 +197,77 @@ export async function confirmImport(
             });
           }
         }
-      } else if (
-        sourceRow.category === "awaiting-delivery" &&
-        parsed.targetUrl
-      ) {
-        // Create order line for aggregate orders
-        let order = await tx.order.findFirst({
-          where: {
-            supplierId,
-            orderDate: parsed.orderDate
-              ? new Date(parsed.orderDate)
-              : undefined,
-          },
-        });
+      } else if (sourceRow.category === "awaiting-delivery") {
+        if (parsed.isOrderSummary) {
+          // Each order summary row is a distinct order, identified by its name.
+          const externalRef = parsed.orderLabel || `row-${sourceRow.rowNumber}`;
+          let order = await tx.order.findFirst({
+            where: { supplierId, externalRef },
+          });
 
-        if (!order) {
-          order = await tx.order.create({
-            data: {
+          if (!order) {
+            order = await tx.order.create({
+              data: {
+                supplierId,
+                projectId: projectId || null,
+                externalRef,
+                orderDate: parsed.orderDate
+                  ? new Date(parsed.orderDate)
+                  : null,
+                totalCost: parsed.totalCost || null,
+                paymentStatus: parsed.paymentStatus || parsed.status || null,
+                notes: orderNotes,
+              },
+            });
+          } else {
+            await tx.order.update({
+              where: { id: order.id },
+              data: {
+                totalCost: parsed.totalCost || order.totalCost,
+                paymentStatus:
+                  parsed.paymentStatus ||
+                  parsed.status ||
+                  order.paymentStatus,
+              },
+            });
+          }
+          orderLinesCreated++;
+        } else if (parsed.targetUrl) {
+          // Order line without source URL — awaiting delivery evidence
+          let order = await tx.order.findFirst({
+            where: {
               supplierId,
-              projectId: projectId || null,
               orderDate: parsed.orderDate
                 ? new Date(parsed.orderDate)
-                : null,
-              externalRef: parsed.orderLabel || null,
+                : undefined,
             },
           });
-        }
 
-        await tx.orderLine.create({
-          data: {
-            orderId: order.id,
-            targetUrl: parsed.targetUrl,
-            anchor: parsed.anchor || null,
-            expectedQty: parsed.quantity || 1,
-            linkType: parsed.linkType || null,
-            supplierStatus: parsed.status || null,
-          },
-        });
-        orderLinesCreated++;
+          if (!order) {
+            order = await tx.order.create({
+              data: {
+                supplierId,
+                projectId: projectId || null,
+                orderDate: parsed.orderDate
+                  ? new Date(parsed.orderDate)
+                  : null,
+                externalRef: parsed.orderLabel || null,
+              },
+            });
+          }
+
+          await tx.orderLine.create({
+            data: {
+              orderId: order.id,
+              targetUrl: parsed.targetUrl,
+              anchor: parsed.anchor || null,
+              expectedQty: parsed.quantity || 1,
+              linkType: parsed.linkType || null,
+              supplierStatus: parsed.status || null,
+            },
+          });
+          orderLinesCreated++;
+        }
       }
     }
 
@@ -221,6 +281,31 @@ export async function confirmImport(
       },
     });
   });
+
+  // Save column mappings for the supplier (outside transaction)
+  if (supplierId) {
+    const summary = batch.summary ? JSON.parse(batch.summary) : null;
+    if (summary?._columnMappings) {
+      const existing = await prisma.columnMapping.findFirst({
+        where: { supplierId, filePattern: batch.filename },
+      });
+      const mappingsJson = JSON.stringify(summary._columnMappings);
+      if (existing) {
+        await prisma.columnMapping.update({
+          where: { id: existing.id },
+          data: { mappings: mappingsJson },
+        });
+      } else {
+        await prisma.columnMapping.create({
+          data: {
+            supplierId,
+            filePattern: batch.filename,
+            mappings: mappingsJson,
+          },
+        });
+      }
+    }
+  }
 
   return { placementsCreated, orderLinesCreated };
 }

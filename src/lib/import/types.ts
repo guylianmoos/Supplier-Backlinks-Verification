@@ -39,6 +39,9 @@ export interface ColumnMapping {
   status?: number;
   linkType?: number;
   serialNumber?: number;
+  orderDate?: number;
+  cost?: number;
+  paymentStatus?: number;
   confidence: Record<string, number>;
 }
 
@@ -52,12 +55,15 @@ export interface ExtractedRow {
   orderDate?: string;
   orderLabel?: string;
   sectionType?: SectionType;
+  totalCost?: string;
+  paymentStatus?: string;
   sheetName: string;
   rowNumber: number;
   originalValues: Record<string, unknown>;
   isTrafficOrder: boolean;
   isSubtotal: boolean;
   isSectionHeader: boolean;
+  isOrderSummary?: boolean;
 }
 
 export type DedupCategory =

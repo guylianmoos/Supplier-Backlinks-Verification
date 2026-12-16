@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { getSession } from "@/lib/auth";
+import { requireRole, authErrorResponse } from "@/lib/auth";
 import { processUpload } from "@/lib/import";
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getSession(await cookies());
+    const user = await requireRole(await cookies(), "editor");
     const formData = await request.formData();
     const files = formData.getAll("files") as File[];
     const supplierId = formData.get("supplierId") as string | null;
@@ -28,6 +28,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ previews: results });
   } catch (error) {
+    const authErr = authErrorResponse(error);
+    if (authErr) return authErr;
     console.error("Upload error:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Upload failed" },

@@ -31,6 +31,7 @@ export default function Nav() {
     { href: "/placements", label: "Placements" },
     { href: "/orders", label: "Orders" },
     { href: "/verification", label: "Verification" },
+    { href: "/compliance", label: "Compliance" },
   ];
 
   if (user?.role === "admin") {

@@ -42,6 +42,15 @@ export default function VerificationPage() {
   const [selectedChecks, setSelectedChecks] = useState<string[]>(["live"]);
   const [batchSize, setBatchSize] = useState(5);
   const [error, setError] = useState<string | null>(null);
+  const [settings, setSettings] = useState<Record<string, string>>({});
+  const [showSettings, setShowSettings] = useState(false);
+
+  const loadSettings = useCallback(() => {
+    fetch("/api/settings")
+      .then((r) => r.json())
+      .then((data) => setSettings(data))
+      .catch(() => {});
+  }, []);
 
   const loadStats = useCallback(() => {
     fetch("/api/verification")
@@ -55,7 +64,8 @@ export default function VerificationPage() {
 
   useEffect(() => {
     loadStats();
-  }, [loadStats]);
+    loadSettings();
+  }, [loadStats, loadSettings]);
 
   // Poll for progress while running
   useEffect(() => {
@@ -257,6 +267,69 @@ export default function VerificationPage() {
                 </div>
               );
             })}
+          </div>
+        )}
+      </div>
+
+      {/* Freshness Settings */}
+      <div className="bg-white rounded-lg border border-gray-200 p-4 mb-6">
+        <div className="flex items-center justify-between">
+          <h2 className="font-semibold">Freshness Rules</h2>
+          <button
+            onClick={() => setShowSettings(!showSettings)}
+            className="text-sm text-blue-600 hover:text-blue-700"
+          >
+            {showSettings ? "Hide" : "Configure"}
+          </button>
+        </div>
+        {!showSettings && (
+          <p className="text-xs text-gray-500 mt-1">
+            Live: {Math.round(parseInt(settings["freshness.live"] || "168") / 24)}d,
+            Google: {Math.round(parseInt(settings["freshness.google"] || "168") / 24)}d,
+            Ahrefs: {Math.round(parseInt(settings["freshness.ahrefs"] || "336") / 24)}d
+          </p>
+        )}
+        {showSettings && (
+          <div className="mt-3 grid grid-cols-3 gap-4">
+            {[
+              { key: "freshness.live", label: "Live check (hours)" },
+              { key: "freshness.google", label: "Google check (hours)" },
+              { key: "freshness.ahrefs", label: "Ahrefs check (hours)" },
+            ].map(({ key, label }) => (
+              <div key={key}>
+                <label className="block text-xs text-gray-500 mb-1">
+                  {label}
+                </label>
+                <input
+                  type="number"
+                  value={settings[key] || ""}
+                  onChange={(e) =>
+                    setSettings((prev) => ({ ...prev, [key]: e.target.value }))
+                  }
+                  className="w-full border border-gray-300 rounded px-3 py-1.5 text-sm"
+                />
+              </div>
+            ))}
+            <div className="col-span-3">
+              <button
+                onClick={async () => {
+                  await fetch("/api/settings", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      "freshness.live": settings["freshness.live"],
+                      "freshness.google": settings["freshness.google"],
+                      "freshness.ahrefs": settings["freshness.ahrefs"],
+                    }),
+                  });
+                  setShowSettings(false);
+                  loadSettings();
+                }}
+                className="bg-blue-600 text-white px-4 py-1.5 rounded text-sm font-medium hover:bg-blue-700"
+              >
+                Save
+              </button>
+            </div>
           </div>
         )}
       </div>

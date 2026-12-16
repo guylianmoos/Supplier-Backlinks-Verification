@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { requireRole, authErrorResponse } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 export async function GET() {
@@ -21,6 +23,7 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    await requireRole(await cookies(), "editor");
     const body = await request.json();
     const { name } = body;
 
@@ -37,6 +40,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(supplier);
   } catch (error) {
+    const authErr = authErrorResponse(error);
+    if (authErr) return authErr;
     console.error("Supplier create error:", error);
     return NextResponse.json(
       { error: "Failed to create supplier" },

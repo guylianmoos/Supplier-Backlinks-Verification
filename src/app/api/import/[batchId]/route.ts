@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { requireRole, authErrorResponse } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 export async function GET(
@@ -40,6 +42,7 @@ export async function DELETE(
   { params }: { params: Promise<{ batchId: string }> }
 ) {
   try {
+    await requireRole(await cookies(), "editor");
     const { batchId } = await params;
     await prisma.importBatch.update({
       where: { id: batchId },
@@ -47,6 +50,8 @@ export async function DELETE(
     });
     return NextResponse.json({ success: true });
   } catch (error) {
+    const authErr = authErrorResponse(error);
+    if (authErr) return authErr;
     console.error("Cancel error:", error);
     return NextResponse.json(
       { error: "Failed to cancel import" },

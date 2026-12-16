@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { requireRole, authErrorResponse } from "@/lib/auth";
 import { confirmImport } from "@/lib/import";
 
 export async function POST(
@@ -6,6 +8,7 @@ export async function POST(
   { params }: { params: Promise<{ batchId: string }> }
 ) {
   try {
+    await requireRole(await cookies(), "editor");
     const { batchId } = await params;
     const body = await request.json();
     const { supplierId, projectId } = body;
@@ -20,6 +23,8 @@ export async function POST(
     const result = await confirmImport(batchId, supplierId, projectId);
     return NextResponse.json(result);
   } catch (error) {
+    const authErr = authErrorResponse(error);
+    if (authErr) return authErr;
     console.error("Confirm error:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Confirm failed" },
