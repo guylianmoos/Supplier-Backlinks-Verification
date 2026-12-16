@@ -1,0 +1,191 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  name         String
+  passwordHash String
+  role         String        @default("viewer") // admin, editor, viewer
+  createdAt    DateTime      @default(now())
+  importBatches ImportBatch[]
+}
+
+model Project {
+  id        String      @id @default(uuid())
+  name      String
+  domain    String
+  market    String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  orders    Order[]
+  placements Placement[]
+}
+
+model Supplier {
+  id            String          @id @default(uuid())
+  name          String          @unique
+  knownMappings String?         // JSON: remembered column mappings
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  orders        Order[]
+  placements    Placement[]
+  importBatches ImportBatch[]
+  columnMappings ColumnMapping[]
+}
+
+model ImportBatch {
+  id            String          @id @default(uuid())
+  filename      String
+  fileHash      String
+  status        String          @default("pending") // pending, previewing, confirmed, cancelled
+  supplierId    String?
+  supplier      Supplier?       @relation(fields: [supplierId], references: [id])
+  userId        String?
+  user          User?           @relation(fields: [userId], references: [id])
+  summary       String?         // JSON: import summary stats
+  createdAt     DateTime        @default(now())
+  confirmedAt   DateTime?
+  sourceRows    SourceRow[]
+  exceptions    ImportException[]
+
+  @@index([fileHash])
+}
+
+model SourceRow {
+  id             String          @id @default(uuid())
+  importBatchId  String
+  importBatch    ImportBatch     @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+  sheetName      String
+  rowNumber      Int
+  originalValues String          // JSON: original cell values
+  parsedValues   String?         // JSON: mapped/normalized values
+  category       String          @default("pending") // new, existing, changed, duplicate, excluded, error
+  createdAt      DateTime        @default(now())
+  exceptions     ImportException[]
+
+  @@index([importBatchId])
+}
+
+model Order {
+  id           String      @id @default(uuid())
+  supplierId   String
+  supplier     Supplier    @relation(fields: [supplierId], references: [id])
+  projectId    String?
+  project      Project?    @relation(fields: [projectId], references: [id])
+  externalRef  String?
+  orderDate    DateTime?
+  notes        String?
+  totalCost    String?
+  paymentStatus String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  orderLines   OrderLine[]
+
+  @@index([supplierId])
+  @@index([projectId])
+}
+
+model OrderLine {
+  id            String            @id @default(uuid())
+  orderId       String
+  order         Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  targetUrl     String?
+  anchor        String?
+  expectedQty   Int               @default(1)
+  linkType      String?
+  supplierStatus String?          // what the supplier says: "Done", etc.
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  assignments   OrderPlacement[]
+
+  @@index([orderId])
+}
+
+model Placement {
+  id              String              @id @default(uuid())
+  sourceUrl       String              // the page where the backlink lives
+  normalizedSourceUrl String          @unique // lowercase, no trailing slash, no www
+  targetUrl       String?
+  normalizedTargetUrl String?
+  anchor          String?
+  linkType        String?
+  supplierId      String?
+  supplier        Supplier?           @relation(fields: [supplierId], references: [id])
+  projectId       String?
+  project         Project?            @relation(fields: [projectId], references: [id])
+  liveStatus      String              @default("unknown") // unknown, live, dead, error
+  googleStatus    String              @default("unknown") // unknown, indexed, not_indexed, error
+  ahrefsStatus    String              @default("unknown") // unknown, found, not_found, error
+  complianceStatus String             @default("pending") // pending, approved, flagged, rejected
+  firstSeenAt     DateTime            @default(now())
+  lastCheckedAt   DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  assignments     OrderPlacement[]
+  verifications   VerificationResult[]
+
+  @@index([supplierId])
+  @@index([projectId])
+  @@index([liveStatus])
+  @@index([normalizedTargetUrl])
+}
+
+model OrderPlacement {
+  id           String    @id @default(uuid())
+  orderLineId  String
+  orderLine    OrderLine @relation(fields: [orderLineId], references: [id], onDelete: Cascade)
+  placementId  String
+  placement    Placement @relation(fields: [placementId], references: [id], onDelete: Cascade)
+  evidence     String?   // JSON: why this assignment was made
+  createdAt    DateTime  @default(now())
+
+  @@unique([orderLineId, placementId])
+}
+
+model VerificationResult {
+  id          String    @id @default(uuid())
+  placementId String
+  placement   Placement @relation(fields: [placementId], references: [id], onDelete: Cascade)
+  checkType   String    // live, google, ahrefs
+  status      String    // unknown, passed, failed, error
+  evidence    String?   // JSON: response data, error details
+  checkedAt   DateTime  @default(now())
+
+  @@index([placementId])
+  @@index([checkType])
+}
+
+model ColumnMapping {
+  id          String   @id @default(uuid())
+  supplierId  String
+  supplier    Supplier @relation(fields: [supplierId], references: [id])
+  filePattern String?  // regex or filename pattern
+  mappings    String   // JSON: { columnIndex: fieldName }
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([supplierId])
+}
+
+model ImportException {
+  id            String     @id @default(uuid())
+  importBatchId String
+  importBatch   ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+  sourceRowId   String?
+  sourceRow     SourceRow?  @relation(fields: [sourceRowId], references: [id])
+  type          String     // duplicate_file, duplicate_row, mapping_uncertain, missing_url, compliance_flag, parse_error
+  message       String
+  resolved      Boolean    @default(false)
+  resolvedAt    DateTime?
+  createdAt     DateTime   @default(now())
+
+  @@index([importBatchId])
+  @@index([type])
+}
