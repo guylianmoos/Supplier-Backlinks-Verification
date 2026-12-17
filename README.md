@@ -103,6 +103,7 @@ production.
 | `npm run db:push` | Create/update the SQLite schema from `schema.prisma`    |
 | `npm run db:seed` | Create the default admin user                           |
 | `npm run db:reset`| Delete the local DB and recreate the schema             |
+| `npm run verify`  | Re-run verification on new/errored/stale placements (`-- all` for live+Google+Ahrefs) |
 | `npm run test`    | Run the acceptance suite against the two sample files   |
 | `npm run lint`    | ESLint                                                  |
 
@@ -128,6 +129,14 @@ Run `npm run test` to execute these acceptance checks.
 From the **Verification** page, pick which checks to run (live / Google /
 Ahrefs) and a batch size, then start a run. Recheck freshness (per check type)
 and batch size are configurable from the same page and stored in the database.
+
+For headless/scheduled re-verification use `npm run verify` (see **Scripts**).
+
+## Deployment
+
+See [DEPLOY.md](DEPLOY.md) for the production checklist: build/run, environment
+variables, generating `AUTH_SECRET`, SQLite persistence & backups, scheduled
+re-verification via cron, and upgrades.
 
 ## Project structure
 

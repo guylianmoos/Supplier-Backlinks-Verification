@@ -10,6 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "verify": "node --env-file-if-exists=.env --import tsx scripts/verify.ts",
     "test": "DATABASE_URL=file:./prisma/dev.db tsx test/acceptance.ts"
   },
   "dependencies": {
