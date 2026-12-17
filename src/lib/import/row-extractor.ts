@@ -285,19 +285,30 @@ function extractTrafficRows(
 function parseOrderDateValue(val: unknown): string | undefined {
   if (val === undefined || val === null || val === "") return undefined;
 
-  // Excel serial date number (days since 1899-12-30)
-  if (typeof val === "number" || /^\d{4,6}$/.test(String(val).trim())) {
+  const str = String(val).trim();
+  const isBareNumber = typeof val === "number" || /^\d+(\.\d+)?$/.test(str);
+
+  // A bare number is only meaningful as an Excel serial date (days since
+  // 1899-12-30). Outside the plausible range it's not a date — never fall
+  // through to Date parsing, which would read "10000" as the year 10000.
+  if (isBareNumber) {
     const serial = Number(val);
     if (serial > 20000 && serial < 60000) {
       const ms = Math.round((serial - 25569) * 86400 * 1000);
       const date = new Date(ms);
       if (!isNaN(date.getTime())) return date.toISOString();
     }
+    return undefined;
   }
 
-  // Otherwise try to parse as a date string
-  const parsed = new Date(String(val).trim());
-  if (!isNaN(parsed.getTime())) return parsed.toISOString();
+  // Otherwise parse as a date string, normalized to UTC midnight so the
+  // stored date doesn't drift by the local timezone offset.
+  const parsed = new Date(str);
+  if (!isNaN(parsed.getTime())) {
+    return new Date(
+      Date.UTC(parsed.getFullYear(), parsed.getMonth(), parsed.getDate())
+    ).toISOString();
+  }
 
   return undefined;
 }

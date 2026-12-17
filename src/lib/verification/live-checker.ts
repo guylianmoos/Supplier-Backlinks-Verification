@@ -24,8 +24,13 @@ export async function checkLive(
     clearTimeout(timeout);
 
     if (!response.ok) {
+      // Only a definitively-gone page (404/410) counts as a failed backlink.
+      // Anything else (403 bot-block, 429 rate-limit, 5xx, etc.) is a
+      // temporary/inconclusive failure → "error", per spec, so it gets
+      // rechecked rather than wrongly marked dead.
+      const gone = response.status === 404 || response.status === 410;
       return {
-        status: "failed",
+        status: gone ? "failed" : "error",
         evidence: {
           httpStatus: response.status,
           statusText: response.statusText,

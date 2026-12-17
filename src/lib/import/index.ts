@@ -12,7 +12,35 @@ import type {
   DedupResult,
   SheetClassification,
   ExtractedRow,
+  SheetType,
+  ColumnMapping,
 } from "./types";
+
+interface RememberedMapping {
+  type: SheetType;
+  headerRow?: number;
+  columns?: ColumnMapping;
+}
+
+async function loadSavedMappings(
+  supplierId: string
+): Promise<Record<string, RememberedMapping>> {
+  const rows = await prisma.columnMapping.findMany({
+    where: { supplierId },
+    orderBy: { updatedAt: "asc" },
+  });
+  const merged: Record<string, RememberedMapping> = {};
+  for (const row of rows) {
+    try {
+      const parsed = JSON.parse(row.mappings) as Record<
+        string,
+        RememberedMapping
+      >;
+      Object.assign(merged, parsed);
+    } catch {}
+  }
+  return merged;
+}
 
 export async function processUpload(
   buffer: Buffer,
@@ -29,6 +57,12 @@ export async function processUpload(
 
   const wb = XLSX.read(buffer, { type: "buffer" });
 
+  // Load remembered column mappings for this supplier, to rescue sheets that
+  // automatic detection can't classify (e.g. supplier renamed its columns).
+  const savedMappings = supplierId
+    ? await loadSavedMappings(supplierId)
+    : {};
+
   const allSheets: SheetClassification[] = [];
   const allExtracted: ExtractedRow[] = [];
 
@@ -39,7 +73,19 @@ export async function processUpload(
       defval: "",
     });
 
-    const classification = classifySheet(sheetName, data);
+    let classification = classifySheet(sheetName, data);
+
+    // Fallback: apply a remembered mapping when detection failed.
+    if (classification.type === "unknown" && savedMappings[sheetName]) {
+      const remembered = savedMappings[sheetName];
+      classification = {
+        sheetName,
+        type: remembered.type,
+        headerRow: remembered.headerRow,
+        columns: remembered.columns,
+      };
+    }
+
     allSheets.push(classification);
 
     if (classification.type !== "unknown") {
@@ -233,25 +279,29 @@ export async function confirmImport(
           }
           orderLinesCreated++;
         } else if (parsed.targetUrl) {
-          // Order line without source URL — awaiting delivery evidence
-          let order = await tx.order.findFirst({
-            where: {
-              supplierId,
-              orderDate: parsed.orderDate
-                ? new Date(parsed.orderDate)
-                : undefined,
-            },
-          });
+          // Order line without source URL — awaiting delivery evidence.
+          // Group lines into an order only by a stable key (supplier + date +
+          // label); never match on an omitted filter, which would merge
+          // unrelated orders.
+          const orderDateVal = parsed.orderDate
+            ? new Date(parsed.orderDate)
+            : null;
+          const externalRef = parsed.orderLabel || null;
+
+          let order = null;
+          if (orderDateVal || externalRef) {
+            order = await tx.order.findFirst({
+              where: { supplierId, orderDate: orderDateVal, externalRef },
+            });
+          }
 
           if (!order) {
             order = await tx.order.create({
               data: {
                 supplierId,
                 projectId: projectId || null,
-                orderDate: parsed.orderDate
-                  ? new Date(parsed.orderDate)
-                  : null,
-                externalRef: parsed.orderLabel || null,
+                orderDate: orderDateVal,
+                externalRef,
               },
             });
           }

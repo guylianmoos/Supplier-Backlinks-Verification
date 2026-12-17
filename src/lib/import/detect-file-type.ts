@@ -34,7 +34,10 @@ export function classifySheet(
     const hasCost = headers.some(
       (h) => h.includes("cost") || h.includes("price") || h.includes("payment")
     );
-    if (hasDate && hasCost) {
+    // Guard: a URL-heavy sheet is a placement list, not an order summary,
+    // even if it happens to have date/cost columns.
+    const urlHeavy = isUrlHeavy(data, headerRow);
+    if (hasDate && hasCost && !urlHeavy) {
       const context = detectContextFromHeaders(data[headerRow].map(String));
       return {
         sheetName,
@@ -82,6 +85,18 @@ export function classifySheet(
   }
 
   return { sheetName, type: "unknown" };
+}
+
+function isUrlHeavy(data: unknown[][], headerRow: number): boolean {
+  let urlRows = 0;
+  let totalDataRows = 0;
+  for (let i = headerRow + 1; i < Math.min(data.length, headerRow + 20); i++) {
+    const row = data[i];
+    if (!row || row.every((c) => !c || String(c).trim() === "")) continue;
+    totalDataRows++;
+    if (row.some((c) => isUrl(String(c || "")))) urlRows++;
+  }
+  return totalDataRows > 0 && urlRows / totalDataRows > 0.5;
 }
 
 function findHeaderRows(data: unknown[][]): number[] {

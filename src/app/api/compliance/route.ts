@@ -5,12 +5,13 @@ import { prisma } from "@/lib/db";
 import { runComplianceScan, updateComplianceStatus } from "@/lib/compliance";
 
 export async function GET(request: NextRequest) {
+  const { searchParams } = request.nextUrl;
+  const status = searchParams.get("status") || "flagged";
+  const page = parseInt(searchParams.get("page") || "1");
+  const limit = parseInt(searchParams.get("limit") || "50");
+
   try {
     await requireAuth(await cookies());
-    const url = new URL(request.url);
-    const status = url.searchParams.get("status") || "flagged";
-    const page = parseInt(url.searchParams.get("page") || "1");
-    const limit = parseInt(url.searchParams.get("limit") || "50");
 
     const where: Record<string, unknown> = {};
     if (status !== "all") where.complianceStatus = status;

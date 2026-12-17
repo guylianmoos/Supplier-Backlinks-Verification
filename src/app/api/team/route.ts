@@ -28,6 +28,22 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Invalid request" }, { status: 400 });
     }
 
+    // Prevent demoting the last remaining admin.
+    if (role !== "admin") {
+      const target = await prisma.user.findUnique({ where: { id: userId } });
+      if (target?.role === "admin") {
+        const adminCount = await prisma.user.count({
+          where: { role: "admin" },
+        });
+        if (adminCount <= 1) {
+          return NextResponse.json(
+            { error: "Cannot demote the last admin" },
+            { status: 400 }
+          );
+        }
+      }
+    }
+
     await prisma.user.update({
       where: { id: userId },
       data: { role },
@@ -49,6 +65,18 @@ export async function DELETE(req: NextRequest) {
     const { userId } = await req.json();
     if (!userId || userId === user.id) {
       return NextResponse.json({ error: "Cannot remove yourself" }, { status: 400 });
+    }
+
+    // Prevent removing the last remaining admin.
+    const target = await prisma.user.findUnique({ where: { id: userId } });
+    if (target?.role === "admin") {
+      const adminCount = await prisma.user.count({ where: { role: "admin" } });
+      if (adminCount <= 1) {
+        return NextResponse.json(
+          { error: "Cannot remove the last admin" },
+          { status: 400 }
+        );
+      }
     }
 
     await prisma.user.delete({ where: { id: userId } });

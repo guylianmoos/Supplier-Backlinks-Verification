@@ -2,14 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 
 export async function GET(request: NextRequest) {
-  try {
-    const url = new URL(request.url);
-    const supplierId = url.searchParams.get("supplierId");
-    const projectId = url.searchParams.get("projectId");
-    const liveStatus = url.searchParams.get("liveStatus");
-    const page = parseInt(url.searchParams.get("page") || "1");
-    const limit = parseInt(url.searchParams.get("limit") || "50");
+  // Read request params outside the try so Next's prerender-bail signal
+  // propagates cleanly instead of being caught and logged as an error.
+  const { searchParams } = request.nextUrl;
+  const supplierId = searchParams.get("supplierId");
+  const projectId = searchParams.get("projectId");
+  const liveStatus = searchParams.get("liveStatus");
+  const page = parseInt(searchParams.get("page") || "1");
+  const limit = parseInt(searchParams.get("limit") || "50");
 
+  try {
     const where: Record<string, unknown> = {};
     if (supplierId) where.supplierId = supplierId;
     if (projectId) where.projectId = projectId;
