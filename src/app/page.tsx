@@ -34,8 +34,6 @@ interface Stats {
   }>;
 }
 
-const sum = (c: Counts) => Object.values(c).reduce((a, b) => a + b, 0);
-
 export default function Dashboard() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState<string | null>(null);
