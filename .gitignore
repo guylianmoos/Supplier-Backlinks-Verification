@@ -40,6 +40,12 @@ yarn-error.log*
 /prisma/dev.db
 /prisma/*.db-journal
 
+# generated exports (supplier deliverables, not source)
+/dead-links.csv
+/dead-links.xlsx
+/*-export.csv
+/*-export.xlsx
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

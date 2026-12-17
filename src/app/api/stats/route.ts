@@ -1,25 +1,40 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 
+type Counts = Record<string, number>;
+
+function tally(rows: Array<{ status: string | null; _count: number }>): Counts {
+  const out: Counts = {};
+  for (const r of rows) out[r.status ?? "unknown"] = r._count;
+  return out;
+}
+
 export async function GET() {
   try {
     const [
       totalPlacements,
-      livePlacements,
-      deadPlacements,
-      unknownPlacements,
       totalOrders,
       totalSuppliers,
       totalProjects,
+      liveGroups,
+      googleGroups,
+      ahrefsGroups,
+      supplierGroups,
+      suppliers,
       recentBatches,
     ] = await Promise.all([
       prisma.placement.count(),
-      prisma.placement.count({ where: { liveStatus: "live" } }),
-      prisma.placement.count({ where: { liveStatus: "dead" } }),
-      prisma.placement.count({ where: { liveStatus: "unknown" } }),
       prisma.order.count(),
       prisma.supplier.count(),
       prisma.project.count(),
+      prisma.placement.groupBy({ by: ["liveStatus"], _count: true }),
+      prisma.placement.groupBy({ by: ["googleStatus"], _count: true }),
+      prisma.placement.groupBy({ by: ["ahrefsStatus"], _count: true }),
+      prisma.placement.groupBy({
+        by: ["supplierId", "liveStatus"],
+        _count: true,
+      }),
+      prisma.supplier.findMany({ select: { id: true, name: true } }),
       prisma.importBatch.findMany({
         where: { status: "confirmed" },
         orderBy: { confirmedAt: "desc" },
@@ -28,21 +43,62 @@ export async function GET() {
       }),
     ]);
 
+    const live = tally(
+      liveGroups.map((g) => ({ status: g.liveStatus, _count: g._count as number }))
+    );
+    const google = tally(
+      googleGroups.map((g) => ({ status: g.googleStatus, _count: g._count as number }))
+    );
+    const ahrefs = tally(
+      ahrefsGroups.map((g) => ({ status: g.ahrefsStatus, _count: g._count as number }))
+    );
+
+    // Per-supplier live-status breakdown
+    const supplierName = new Map(suppliers.map((s) => [s.id, s.name]));
+    const bySupplier = new Map<
+      string,
+      { id: string; name: string; total: number; live: number; dead: number; error: number; unknown: number }
+    >();
+    for (const g of supplierGroups) {
+      const id = g.supplierId ?? "unassigned";
+      if (!bySupplier.has(id)) {
+        bySupplier.set(id, {
+          id,
+          name: supplierName.get(id) ?? "Unassigned",
+          total: 0,
+          live: 0,
+          dead: 0,
+          error: 0,
+          unknown: 0,
+        });
+      }
+      const entry = bySupplier.get(id)!;
+      const n = g._count as number;
+      entry.total += n;
+      if (g.liveStatus === "live") entry.live += n;
+      else if (g.liveStatus === "dead") entry.dead += n;
+      else if (g.liveStatus === "error") entry.error += n;
+      else entry.unknown += n;
+    }
+    const supplierBreakdown = Array.from(bySupplier.values()).sort(
+      (a, b) => b.total - a.total
+    );
+
     return NextResponse.json({
-      totalPlacements,
-      livePlacements,
-      deadPlacements,
-      unknownPlacements,
-      totalOrders,
-      totalSuppliers,
-      totalProjects,
+      totals: {
+        placements: totalPlacements,
+        orders: totalOrders,
+        suppliers: totalSuppliers,
+        projects: totalProjects,
+      },
+      live,
+      google,
+      ahrefs,
+      suppliers: supplierBreakdown,
       recentBatches,
     });
   } catch (error) {
     console.error("Stats error:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch stats" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to fetch stats" }, { status: 500 });
   }
 }
