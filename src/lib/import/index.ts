@@ -198,7 +198,8 @@ export async function confirmImport(
           ? normalizeUrl(parsed.targetUrl)
           : null;
 
-        // Create placement (upsert to handle race conditions)
+        // Create the placement if its normalized source URL is new; a unique
+        // constraint on normalizedSourceUrl backstops concurrent confirms.
         const existing = await tx.placement.findUnique({
           where: { normalizedSourceUrl: normalizedSource },
         });
@@ -303,17 +304,32 @@ export async function confirmImport(
             });
           }
 
-          await tx.orderLine.create({
-            data: {
+          // Order lines have no source URL (the dedup key), so guard against
+          // re-creating the same line when a modified file (new hash) re-lists
+          // it. Identity = (order, target, anchor, link type); append-safe —
+          // existing lines are left untouched, never overwritten.
+          const existingLine = await tx.orderLine.findFirst({
+            where: {
               orderId: order.id,
               targetUrl: parsed.targetUrl,
               anchor: parsed.anchor || null,
-              expectedQty: parsed.quantity || 1,
               linkType: parsed.linkType || null,
-              supplierStatus: parsed.status || null,
             },
           });
-          orderLinesCreated++;
+
+          if (!existingLine) {
+            await tx.orderLine.create({
+              data: {
+                orderId: order.id,
+                targetUrl: parsed.targetUrl,
+                anchor: parsed.anchor || null,
+                expectedQty: parsed.quantity || 1,
+                linkType: parsed.linkType || null,
+                supplierStatus: parsed.status || null,
+              },
+            });
+            orderLinesCreated++;
+          }
         }
       }
     }

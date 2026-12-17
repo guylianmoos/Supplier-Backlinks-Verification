@@ -50,12 +50,15 @@ export async function checkGoogleIndex(
     const data = await response.json();
     const results = data.organic_results || [];
 
-    // Check if our source URL appears in results
-    const normalizedSource = sourceUrl.toLowerCase().replace(/\/$/, "");
-    const found = results.some((r: { link?: string }) => {
-      const link = (r.link || "").toLowerCase().replace(/\/$/, "");
-      return link === normalizedSource || link.includes(normalizedSource);
-    });
+    // Check if our source URL appears in results. Compare exact URLs
+    // (ignoring query/fragment and trailing slash) — a substring match would
+    // falsely treat e.g. ".../post-about-cats" as the indexed ".../post".
+    const stripUrl = (u: string) =>
+      u.toLowerCase().replace(/[?#].*$/, "").replace(/\/$/, "");
+    const normalizedSource = stripUrl(sourceUrl);
+    const found = results.some(
+      (r: { link?: string }) => stripUrl(r.link || "") === normalizedSource
+    );
 
     return {
       status: found ? "passed" : "failed",

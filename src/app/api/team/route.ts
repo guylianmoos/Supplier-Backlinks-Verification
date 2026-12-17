@@ -5,7 +5,10 @@ import { prisma } from "@/lib/db";
 
 export async function GET() {
   try {
-    await requireAuth(await cookies());
+    const user = await requireAuth(await cookies());
+    if (user.role !== "admin") {
+      return NextResponse.json({ error: "Admin only" }, { status: 403 });
+    }
     const users = await prisma.user.findMany({
       select: { id: true, email: true, name: true, role: true, createdAt: true },
       orderBy: { createdAt: "asc" },

@@ -25,6 +25,14 @@ export async function POST(
   } catch (error) {
     const authErr = authErrorResponse(error);
     if (authErr) return authErr;
+    if (error instanceof Error) {
+      if (error.message === "Import batch not found") {
+        return NextResponse.json({ error: error.message }, { status: 404 });
+      }
+      if (error.message === "Batch already confirmed") {
+        return NextResponse.json({ error: error.message }, { status: 409 });
+      }
+    }
     console.error("Confirm error:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Confirm failed" },
