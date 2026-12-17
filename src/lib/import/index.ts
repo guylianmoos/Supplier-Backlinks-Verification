@@ -204,10 +204,7 @@ export async function confirmImport(
         });
 
         if (!existing) {
-          const compliance = assessCompliance(
-            parsed.sourceUrl,
-            parsed.targetUrl
-          );
+          const compliance = assessCompliance(parsed.sourceUrl);
           await tx.placement.create({
             data: {
               sourceUrl: parsed.sourceUrl,

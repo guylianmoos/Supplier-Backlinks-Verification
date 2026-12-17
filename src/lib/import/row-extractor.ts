@@ -2,10 +2,8 @@ import type {
   SheetClassification,
   SectionInfo,
   ExtractedRow,
-  ColumnMapping,
 } from "./types";
 import { parseSections } from "./section-parser";
-import { isUrl, normalizeUrl } from "./url-normalize";
 
 export function extractRows(
   classification: SheetClassification,

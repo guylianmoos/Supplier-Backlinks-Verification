@@ -1,6 +1,5 @@
-import type { SectionInfo, SectionType, ColumnMapping } from "./types";
+import type { SectionInfo, SectionType } from "./types";
 import { detectContextFromHeaders, mapColumns } from "./column-mapper";
-import { isUrl } from "./url-normalize";
 
 export function parseSections(
   sheetName: string,

@@ -13,9 +13,10 @@ const SUSPICIOUS_PATTERNS = [
 
 const SUSPICIOUS_TLDS = [".xyz", ".top", ".buzz", ".click", ".loan", ".work"];
 
+// Compliance is assessed on the source page (where the link lives); the
+// target is our own client site, so it is not inspected here.
 export function assessCompliance(
-  sourceUrl: string,
-  targetUrl?: string | null
+  sourceUrl: string
 ): { status: "pending" | "flagged"; reasons: string[] } {
   const reasons: string[] = [];
 
@@ -52,13 +53,13 @@ export async function runComplianceScan(): Promise<{
 }> {
   const placements = await prisma.placement.findMany({
     where: { complianceStatus: "pending" },
-    select: { id: true, sourceUrl: true, targetUrl: true },
+    select: { id: true, sourceUrl: true },
   });
 
   let flagged = 0;
 
   for (const p of placements) {
-    const result = assessCompliance(p.sourceUrl, p.targetUrl);
+    const result = assessCompliance(p.sourceUrl);
     if (result.status === "flagged") {
       await prisma.placement.update({
         where: { id: p.id },

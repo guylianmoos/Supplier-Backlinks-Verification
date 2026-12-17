@@ -14,7 +14,7 @@ export function normalizeUrl(raw: string): string {
     const parsed = new URL(url);
     let host = parsed.hostname.toLowerCase();
     if (host.startsWith("www.")) host = host.slice(4);
-    let path = parsed.pathname.replace(/\/+$/, "") || "";
+    const path = parsed.pathname.replace(/\/+$/, "") || "";
     return `${parsed.protocol}//${host}${path}${parsed.search}`.toLowerCase();
   } catch {
     return url.toLowerCase().trim();

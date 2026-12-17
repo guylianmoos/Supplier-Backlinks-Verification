@@ -26,17 +26,23 @@ export default function PlacementsPage() {
   const [filterStatus, setFilterStatus] = useState("");
 
   useEffect(() => {
-    setLoading(true);
+    let ignore = false;
     const params = new URLSearchParams({ page: String(page), limit: "50" });
     if (filterStatus) params.set("liveStatus", filterStatus);
 
     fetch(`/api/placements?${params}`)
       .then((r) => r.json())
       .then((data) => {
+        if (ignore) return;
         setPlacements(data.placements || []);
         setTotal(data.total || 0);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
+    return () => {
+      ignore = true;
+    };
   }, [page, filterStatus]);
 
   return (
@@ -47,10 +53,11 @@ export default function PlacementsPage() {
           <span className="text-gray-400 text-lg font-normal">({total})</span>
         </h1>
         <div className="flex gap-2">
-          {["", "unknown", "live", "dead"].map((status) => (
+          {["", "unknown", "live", "dead", "error"].map((status) => (
             <button
               key={status}
               onClick={() => {
+                setLoading(true);
                 setFilterStatus(status);
                 setPage(1);
               }}
@@ -134,7 +141,10 @@ export default function PlacementsPage() {
           {total > 50 && (
             <div className="flex items-center justify-center gap-2 mt-4">
               <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() => {
+                  setLoading(true);
+                  setPage((p) => Math.max(1, p - 1));
+                }}
                 disabled={page === 1}
                 className="px-3 py-1.5 rounded border border-gray-300 text-sm disabled:opacity-50"
               >
@@ -144,7 +154,10 @@ export default function PlacementsPage() {
                 Page {page} of {Math.ceil(total / 50)}
               </span>
               <button
-                onClick={() => setPage((p) => p + 1)}
+                onClick={() => {
+                  setLoading(true);
+                  setPage((p) => p + 1);
+                }}
                 disabled={page >= Math.ceil(total / 50)}
                 className="px-3 py-1.5 rounded border border-gray-300 text-sm disabled:opacity-50"
               >

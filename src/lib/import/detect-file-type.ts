@@ -1,4 +1,4 @@
-import type { SheetClassification, SheetType } from "./types";
+import type { SheetClassification } from "./types";
 import { detectContextFromHeaders, mapColumns } from "./column-mapper";
 import { isUrl } from "./url-normalize";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type Placement = {
   id: string;
@@ -32,11 +32,7 @@ export default function CompliancePage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
-  useEffect(() => {
-    loadData();
-  }, [filter, page]);
-
-  async function loadData() {
+  const loadData = useCallback(async () => {
     const res = await fetch(
       `/api/compliance?status=${filter}&page=${page}&limit=25`
     );
@@ -46,7 +42,25 @@ export default function CompliancePage() {
       setCounts(data.counts);
       setTotalPages(data.totalPages);
     }
-  }
+  }, [filter, page]);
+
+  useEffect(() => {
+    let ignore = false;
+    (async () => {
+      const res = await fetch(
+        `/api/compliance?status=${filter}&page=${page}&limit=25`
+      );
+      if (!res.ok || ignore) return;
+      const data = await res.json();
+      if (ignore) return;
+      setPlacements(data.placements);
+      setCounts(data.counts);
+      setTotalPages(data.totalPages);
+    })();
+    return () => {
+      ignore = true;
+    };
+  }, [filter, page]);
 
   async function handleScan() {
     setScanning(true);
