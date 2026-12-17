@@ -6,9 +6,11 @@
     "dev": "next dev --port 3456",
     "db:push": "DATABASE_URL=file:./prisma/dev.db prisma db push",
     "db:reset": "rm -f prisma/dev.db && DATABASE_URL=file:./prisma/dev.db prisma db push",
+    "db:seed": "DATABASE_URL=file:./prisma/dev.db tsx prisma/seed.ts",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "DATABASE_URL=file:./prisma/dev.db tsx test/acceptance.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

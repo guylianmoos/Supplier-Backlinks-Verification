@@ -1,36 +1,164 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Supplier Delivery Verification
 
-## Getting Started
+An intelligent Excel import and backlink deduplication engine. The team buys
+backlinks from multiple suppliers who each deliver spreadsheets in wildly
+different formats. This tool ingests any of those formats, deduplicates against
+a central database, and independently verifies that the delivered links are
+actually live — so a supplier's "Done" is never taken at face value.
 
-First, run the development server:
+## What it does
+
+- **Smart Excel/CSV import** — auto-detects the file shape (flat placement
+  lists, multi-section order sheets, cost/payment order summaries) and
+  fuzzy-matches column headers; no per-supplier hardcoding.
+- **Deduplication** — normalizes every source URL (lowercase, no `www`, no
+  trailing slash, no fragment) and cross-checks against the whole database.
+  Re-uploading the same file produces zero duplicates; changed anchors/targets
+  are surfaced as "changed".
+- **Orders vs. placements** — aggregate orders (e.g. "200 blog links") are kept
+  strictly separate from individual placement URLs. Order lines without a
+  delivered URL sit in "awaiting delivery".
+- **Independent verification** — three independent checks per placement:
+  - **Live** — crawls the source page and confirms the target link + anchor.
+  - **Google** — indexability via SerpApi (falls back to a direct crawl that
+    inspects `noindex` / canonical when no API key is set).
+  - **Ahrefs** — backlink discovery via the Ahrefs API.
+- **Compliance review** — automatically flags suspicious placements
+  (e.g. casino/gambling spam on `.edu` domains) for human review; nothing is
+  auto-approved.
+- **Team & roles** — email/password auth with `admin` / `editor` / `viewer`
+  roles. Viewers read, editors import and verify, admins manage the team and
+  settings.
+
+### Design principles
+
+Baked into the engine, by requirement:
+
+- A supplier's **"Done" status is never treated as verification**.
+- Temporary failures, incomplete evidence, and unavailable integrations are
+  marked **`unknown` / `error`, never `failed`** (only a 404/410 marks a link
+  gone).
+- History is append-only — absence from a later spreadsheet never deletes a
+  prior observation, and unrelated orders are never silently merged.
+- Suspected compromised/unauthorized placements are **flagged for review**, not
+  optimized or auto-approved.
+
+## Tech stack
+
+Next.js 16 (App Router, Turbopack) · React 19 · Prisma 6 · SQLite ·
+Tailwind CSS 4 · TypeScript · `xlsx` · `jose` (JWT) · `bcryptjs`.
+
+## Getting started
+
+Requires Node.js 20+.
+
+```bash
+npm install
+```
+
+```bash
+npm run db:push
+```
+
+```bash
+npm run db:seed
+```
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3456](http://localhost:3456) and sign in with the seeded
+admin account:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+admin@backlink-monitor.local  /  admin1234
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+> Change this password immediately in any shared or production environment.
 
-## Learn More
+## Environment variables
 
-To learn more about Next.js, take a look at the following resources:
+Copy `.env.example` to `.env` and fill in what you need. Only `DATABASE_URL`
+is required; the verification integrations degrade gracefully to `unknown`
+when their keys are absent.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variable          | Required | Purpose                                                        |
+| ----------------- | -------- | -------------------------------------------------------------- |
+| `DATABASE_URL`    | yes      | SQLite connection string, e.g. `file:./prisma/dev.db`          |
+| `AUTH_SECRET`     | prod     | Secret used to sign JWT session tokens. Set a strong value.    |
+| `SERPAPI_API_KEY` | no       | Enables Google indexability checks via SerpApi.                |
+| `AHREFS_API_KEY`  | no       | Enables Ahrefs backlink discovery.                             |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Without `AUTH_SECRET` a development default is used — never rely on that in
+production.
 
-## Deploy on Vercel
+## Scripts
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Script            | Description                                             |
+| ----------------- | ------------------------------------------------------- |
+| `npm run dev`     | Start the dev server on port 3456                       |
+| `npm run build`   | Production build                                        |
+| `npm run start`   | Serve the production build                              |
+| `npm run db:push` | Create/update the SQLite schema from `schema.prisma`    |
+| `npm run db:seed` | Create the default admin user                           |
+| `npm run db:reset`| Delete the local DB and recreate the schema             |
+| `npm run test`    | Run the acceptance suite against the two sample files   |
+| `npm run lint`    | ESLint                                                  |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Importing a file
+
+1. Go to **Upload**, pick a supplier (or create one), and drop an `.xlsx`/`.csv`.
+2. Review the **preview** — new / existing / changed / duplicate / excluded
+   (traffic orders) / awaiting-delivery counts, per sheet.
+3. **Confirm** to commit. New placements are queued for verification and scanned
+   for compliance.
+
+The import engine is validated against two reference workbooks:
+
+- **500 PBN** — a flat list → 512 distinct placements; re-upload → 0 duplicates.
+- **SEO Cartel order** — a complex multi-section sheet → traffic rows excluded,
+  aggregate orders preserved, order-summary sheet parsed into cost/payment-
+  tracked orders, zero fabricated placements.
+
+Run `npm run test` to execute these acceptance checks.
+
+## Verification
+
+From the **Verification** page, pick which checks to run (live / Google /
+Ahrefs) and a batch size, then start a run. Recheck freshness (per check type)
+and batch size are configurable from the same page and stored in the database.
+
+## Project structure
+
+```
+src/
+  app/
+    api/            REST route handlers (auth, upload, import, placements,
+                    orders, verification, compliance, team, settings)
+    upload/ placements/ orders/ verification/ compliance/ team/ login/
+    nav.tsx         Top navigation (role-aware)
+  lib/
+    import/         File-type detection, column mapping, section parsing,
+                    row extraction, deduplication, import orchestration
+    verification/   Live, Google and Ahrefs checkers + queue orchestrator
+    compliance.ts   Suspicious-placement heuristics
+    auth.ts         Password hashing, JWT, session, role enforcement
+    settings.ts     Key-value runtime settings (freshness, batch size)
+    db.ts           Prisma client
+  proxy.ts          Route protection (verifies the JWT on every request)
+prisma/
+  schema.prisma     Data model
+  seed.ts           Default admin user
+test/
+  acceptance.ts     End-to-end import tests against the sample workbooks
+```
+
+## Security notes
+
+- Every request passes through `proxy.ts`, which verifies the JWT signature —
+  not just the presence of a cookie.
+- All mutating API routes additionally enforce a minimum role (`editor` for
+  imports/verification, `admin` for team and settings).
+- Use anonymized fixtures for automated tests; handle real commercial data only
+  in an approved environment with company credentials.
