@@ -9,9 +9,9 @@ Supplier Delivery Verification app. Newest iteration on top.
       column-mapper, compliance, auth) — biggest quality gap
 - [x] UI export (CSV) on Placements and Compliance pages
 - [x] Placements: supplier filter + single-row re-verify
-- [ ] Login rate limiting (brute-force hardening)
+- [x] Login rate limiting (brute-force hardening)
+- [x] `/api/placements/[id]/verify` surfaced in the UI (iteration 2 re-verify)
 - [ ] Audit log for mutations (Phase 4 of the original plan)
-- [ ] `/api/placements/[id]/verify` surfaced in the UI
 - [ ] Empty/error states and accessibility polish
 
 ## Decisions & assumptions
@@ -34,6 +34,18 @@ one non-interactively (`could not read Username`). **Commits are landing on
 local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
+
+## Iteration 3 — login brute-force hardening (done)
+
+- Added `src/lib/rate-limit.ts` (in-memory fixed-window limiter) and wired it
+  into `POST /api/auth/login`: 8 failures per IP+email per 15 min → `429` with
+  `Retry-After`; a successful login clears the counter.
+- 5 unit tests for the limiter (window expiry, reset, key isolation); suite now
+  32 tests, all green.
+- Verified live: 8× wrong password → 401, then 429; admin login unaffected
+  (separate key). tsc + eslint clean.
+- Note: per-process state — documented that multi-instance deployments need a
+  shared store (Redis) instead.
 
 ## Iteration 2 — UI exports, placements filters, re-verify (done)
 
