@@ -18,17 +18,55 @@ interface Placement {
   project?: { name: string };
 }
 
+interface Supplier {
+  id: string;
+  name: string;
+}
+
+const STATUS_FILTERS = ["", "unknown", "live", "dead", "error"];
+
 export default function PlacementsPage() {
   const [placements, setPlacements] = useState<Placement[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState("");
+  const [filterSupplier, setFilterSupplier] = useState("");
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  // Supplier list for the filter dropdown (once).
+  useEffect(() => {
+    let ignore = false;
+    fetch("/api/suppliers")
+      .then((r) => r.json())
+      .then((data) => {
+        if (ignore) return;
+        if (Array.isArray(data)) setSuppliers(data);
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  function buildParams(limit: number, pageNum: number) {
+    const params = new URLSearchParams({
+      page: String(pageNum),
+      limit: String(limit),
+    });
+    if (filterStatus) params.set("liveStatus", filterStatus);
+    if (filterSupplier) params.set("supplierId", filterSupplier);
+    return params;
+  }
 
   useEffect(() => {
     let ignore = false;
     const params = new URLSearchParams({ page: String(page), limit: "50" });
     if (filterStatus) params.set("liveStatus", filterStatus);
+    if (filterSupplier) params.set("supplierId", filterSupplier);
 
     fetch(`/api/placements?${params}`)
       .then((r) => r.json())
@@ -43,17 +81,89 @@ export default function PlacementsPage() {
     return () => {
       ignore = true;
     };
-  }, [page, filterStatus]);
+  }, [page, filterStatus, filterSupplier, refreshKey]);
+
+  async function reVerify(id: string) {
+    setVerifyingId(id);
+    try {
+      await fetch(`/api/placements/${id}/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ checkType: "live" }),
+      });
+      setRefreshKey((k) => k + 1);
+    } finally {
+      setVerifyingId(null);
+    }
+  }
+
+  async function exportCsv() {
+    setExporting(true);
+    try {
+      const params = buildParams(100000, 1);
+      const res = await fetch(`/api/placements?${params}`);
+      const data = await res.json();
+      const rows: Placement[] = data.placements || [];
+      const header = [
+        "sourceUrl",
+        "targetUrl",
+        "anchor",
+        "linkType",
+        "liveStatus",
+        "googleStatus",
+        "ahrefsStatus",
+        "complianceStatus",
+        "supplier",
+        "lastCheckedAt",
+      ];
+      const esc = (v: unknown) => {
+        const s = v == null ? "" : String(v);
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const lines = [header.join(",")];
+      for (const p of rows) {
+        lines.push(
+          [
+            p.sourceUrl,
+            p.targetUrl,
+            p.anchor,
+            p.linkType,
+            p.liveStatus,
+            p.googleStatus,
+            p.ahrefsStatus,
+            p.complianceStatus,
+            p.supplier?.name,
+            p.lastCheckedAt,
+          ]
+            .map(esc)
+            .join(",")
+        );
+      }
+      const blob = new Blob([lines.join("\n") + "\n"], {
+        type: "text/csv;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `placements-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const totalPages = Math.max(1, Math.ceil(total / 50));
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
         <h1 className="text-2xl font-bold">
           Placements{" "}
           <span className="text-gray-400 text-lg font-normal">({total})</span>
         </h1>
-        <div className="flex gap-2">
-          {["", "unknown", "live", "dead", "error"].map((status) => (
+        <div className="flex gap-2 items-center flex-wrap">
+          {STATUS_FILTERS.map((status) => (
             <button
               key={status}
               onClick={() => {
@@ -70,6 +180,31 @@ export default function PlacementsPage() {
               {status || "All"}
             </button>
           ))}
+          {suppliers.length > 1 && (
+            <select
+              value={filterSupplier}
+              onChange={(e) => {
+                setLoading(true);
+                setFilterSupplier(e.target.value);
+                setPage(1);
+              }}
+              className="px-2 py-1.5 rounded-lg text-xs border border-gray-300 bg-white"
+            >
+              <option value="">All suppliers</option>
+              {suppliers.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            onClick={exportCsv}
+            disabled={exporting || total === 0}
+            className="px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-50"
+          >
+            {exporting ? "Exporting…" : "Export CSV"}
+          </button>
         </div>
       </div>
 
@@ -93,6 +228,7 @@ export default function PlacementsPage() {
                   <th className="px-4 py-3">Google</th>
                   <th className="px-4 py-3">Ahrefs</th>
                   <th className="px-4 py-3">Supplier</th>
+                  <th className="px-4 py-3"></th>
                 </tr>
               </thead>
               <tbody>
@@ -132,6 +268,16 @@ export default function PlacementsPage() {
                     <td className="px-4 py-2.5 text-gray-500">
                       {p.supplier?.name || "-"}
                     </td>
+                    <td className="px-4 py-2.5 text-right">
+                      <button
+                        onClick={() => reVerify(p.id)}
+                        disabled={verifyingId === p.id}
+                        className="text-xs text-blue-600 hover:underline disabled:opacity-50 disabled:no-underline"
+                        title="Re-check this link now"
+                      >
+                        {verifyingId === p.id ? "Checking…" : "Re-verify"}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -151,14 +297,14 @@ export default function PlacementsPage() {
                 Previous
               </button>
               <span className="text-sm text-gray-500">
-                Page {page} of {Math.ceil(total / 50)}
+                Page {page} of {totalPages}
               </span>
               <button
                 onClick={() => {
                   setLoading(true);
                   setPage((p) => p + 1);
                 }}
-                disabled={page >= Math.ceil(total / 50)}
+                disabled={page >= totalPages}
                 className="px-3 py-1.5 rounded border border-gray-300 text-sm disabled:opacity-50"
               >
                 Next

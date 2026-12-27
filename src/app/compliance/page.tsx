@@ -29,6 +29,7 @@ export default function CompliancePage() {
   });
   const [filter, setFilter] = useState("flagged");
   const [scanning, setScanning] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
@@ -89,6 +90,49 @@ export default function CompliancePage() {
     loadData();
   }
 
+  async function exportCsv() {
+    setExporting(true);
+    try {
+      const res = await fetch(
+        `/api/compliance?status=${filter}&page=1&limit=100000`
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      const rows: Placement[] = data.placements || [];
+      const esc = (v: unknown) => {
+        const s = v == null ? "" : String(v);
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const header = [
+        "sourceUrl",
+        "targetUrl",
+        "supplier",
+        "complianceStatus",
+      ];
+      const lines = [header.join(",")];
+      for (const p of rows) {
+        lines.push(
+          [p.sourceUrl, p.targetUrl, p.supplier?.name, p.complianceStatus]
+            .map(esc)
+            .join(",")
+        );
+      }
+      const blob = new Blob([lines.join("\n") + "\n"], {
+        type: "text/csv;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `compliance-${filter}-${new Date()
+        .toISOString()
+        .slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const statusColors: Record<string, string> = {
     pending: "bg-gray-100 text-gray-700",
     flagged: "bg-red-100 text-red-700",
@@ -107,13 +151,22 @@ export default function CompliancePage() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold">Compliance Review</h1>
-        <button
-          onClick={handleScan}
-          disabled={scanning}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-        >
-          {scanning ? "Scanning..." : "Run Compliance Scan"}
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={exportCsv}
+            disabled={exporting}
+            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          >
+            {exporting ? "Exporting…" : "Export CSV"}
+          </button>
+          <button
+            onClick={handleScan}
+            disabled={scanning}
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          >
+            {scanning ? "Scanning..." : "Run Compliance Scan"}
+          </button>
+        </div>
       </div>
 
       <div className="flex gap-2 mb-6">
