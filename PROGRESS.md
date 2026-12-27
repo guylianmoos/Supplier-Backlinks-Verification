@@ -35,6 +35,21 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 9 — access-control gate tests (done)
+
+- Closes the top self-review residual item (route-level security coverage).
+- `test/integration/auth-gates.test.ts` (8 tests) exercises the real gates
+  against the isolated test DB: `requireAuth` rejects missing/garbage tokens and
+  tokens for deleted users, resolves valid ones; `requireRole` enforces the
+  viewer<editor<admin rank (editor-gate blocks viewer, admin-gate blocks editor)
+  and still 401s an unauthenticated caller before checking role; `authenticate`
+  accepts correct creds and rejects wrong password / unknown email.
+- `test/unit/auth.test.ts` (+3) covers the pure `authErrorResponse` mapping
+  (ForbiddenError→403, "Not authenticated"→401, anything else→null so real
+  errors propagate as 500).
+- Now 35 unit + 12 integration tests, all green. tsc + eslint clean. These lock
+  in the invariant that every route using these helpers fails closed.
+
 ## Iteration 8 — honest Google-indexing labelling (done)
 
 - Closes the self-review item: a direct crawl proves *indexability*, not actual
@@ -106,6 +121,8 @@ Reviewed the 4 iterations critically; findings and disposition:
 ### Residual backlog (not yet done)
 
 - Route-level integration tests (login throttle, role gates, audit writes).
+  **(role gates + authenticate done — iteration 9; login-throttle limiter has
+  unit tests; audit-write wiring still browser-verified only.)**
 - Audit log pagination/filtering (currently latest 100).
 - Empty/error-state + a11y polish pass across all pages.
 - Google "indexed" wording: direct-crawl fallback proves indexability, not

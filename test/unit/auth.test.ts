@@ -5,6 +5,8 @@ import {
   verifyToken,
   hashPassword,
   verifyPassword,
+  authErrorResponse,
+  ForbiddenError,
 } from "../../src/lib/auth";
 
 test("createToken / verifyToken round-trips the user id", async () => {
@@ -27,4 +29,19 @@ test("password hashing verifies the right password and rejects the wrong one", a
   const hash = await hashPassword("s3cret-pw");
   assert.equal(await verifyPassword("s3cret-pw", hash), true);
   assert.equal(await verifyPassword("wrong-pw", hash), false);
+});
+
+test("authErrorResponse maps ForbiddenError to 403", () => {
+  const res = authErrorResponse(new ForbiddenError());
+  assert.equal(res?.status, 403);
+});
+
+test("authErrorResponse maps a 'Not authenticated' error to 401", () => {
+  const res = authErrorResponse(new Error("Not authenticated"));
+  assert.equal(res?.status, 401);
+});
+
+test("authErrorResponse returns null for an unrelated error (so it propagates)", () => {
+  assert.equal(authErrorResponse(new Error("database exploded")), null);
+  assert.equal(authErrorResponse("not even an error"), null);
 });
