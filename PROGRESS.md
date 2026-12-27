@@ -35,6 +35,22 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 14 — per-placement verification history (done)
+
+- Status badges told you a link was dead/error but not *why*. Added a detail
+  view so the evidence is one click away.
+- New `GET /api/placements/[id]` (auth-gated) returns the placement with
+  supplier/project and its last 30 `VerificationResult`s (append-only history).
+- Placements page: a "Details" toggle per row expands an inline panel listing
+  each check (when / type / status / summarised evidence), fetched lazily and
+  cached; a re-verify refreshes the open panel. `summariseEvidence` turns the
+  stored JSON into a short reason ("target link missing", "AHREFS_API_KEY not
+  configured", HTTP code…). StatusBadge now also maps the raw check statuses
+  passed/failed.
+- Verified in-browser: expanding a dead row shows live Failed ("target link
+  missing"), google/ahrefs history with reasons; detail endpoint returns the
+  full chain; page renders clean after reload. tsc + eslint + build clean.
+
 ## Iteration 13 — placements text search (done)
 
 - With 512 placements across paged lists there was no way to find a specific

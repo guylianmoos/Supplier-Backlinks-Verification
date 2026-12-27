@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 interface Placement {
   id: string;
@@ -23,6 +23,14 @@ interface Supplier {
   name: string;
 }
 
+interface VerificationRecord {
+  id: string;
+  checkType: string;
+  status: string;
+  evidence: string | null;
+  checkedAt: string;
+}
+
 const STATUS_FILTERS = ["", "unknown", "live", "dead", "error"];
 
 export default function PlacementsPage() {
@@ -38,6 +46,9 @@ export default function PlacementsPage() {
   const [exporting, setExporting] = useState(false);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [details, setDetails] = useState<Record<string, VerificationRecord[]>>({});
+  const [detailLoading, setDetailLoading] = useState<string | null>(null);
 
   // Debounce the search box so typing doesn't fire a request per keystroke.
   // The setState runs in a timeout callback (asynchronous), so it does not
@@ -109,6 +120,29 @@ export default function PlacementsPage() {
     };
   }, [page, filterStatus, filterSupplier, debouncedSearch, refreshKey]);
 
+  async function loadDetail(id: string) {
+    setDetailLoading(id);
+    try {
+      const res = await fetch(`/api/placements/${id}`);
+      const data = await res.json();
+      setDetails((prev) => ({
+        ...prev,
+        [id]: data.placement?.verifications || [],
+      }));
+    } finally {
+      setDetailLoading(null);
+    }
+  }
+
+  async function toggleDetail(id: string) {
+    if (expandedId === id) {
+      setExpandedId(null);
+      return;
+    }
+    setExpandedId(id);
+    if (!details[id]) await loadDetail(id);
+  }
+
   async function reVerify(id: string) {
     setVerifyingId(id);
     try {
@@ -117,6 +151,15 @@ export default function PlacementsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ checkType: "live" }),
       });
+      // Refresh any cached verification history for this row so an expanded
+      // detail panel reflects the check we just ran.
+      if (expandedId === id) await loadDetail(id);
+      else
+        setDetails((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
       setRefreshKey((k) => k + 1);
     } finally {
       setVerifyingId(null);
@@ -273,10 +316,8 @@ export default function PlacementsPage() {
               </thead>
               <tbody>
                 {placements.map((p) => (
-                  <tr
-                    key={p.id}
-                    className="border-t border-gray-100 hover:bg-gray-50"
-                  >
+                  <Fragment key={p.id}>
+                  <tr className="border-t border-gray-100 hover:bg-gray-50">
                     <td className="px-4 py-2.5 max-w-[250px] truncate">
                       <a
                         href={p.sourceUrl}
@@ -308,7 +349,15 @@ export default function PlacementsPage() {
                     <td className="px-4 py-2.5 text-gray-500">
                       {p.supplier?.name || "-"}
                     </td>
-                    <td className="px-4 py-2.5 text-right">
+                    <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                      <button
+                        onClick={() => toggleDetail(p.id)}
+                        className="text-xs text-gray-600 hover:underline mr-3"
+                        aria-expanded={expandedId === p.id}
+                        title="Show verification history"
+                      >
+                        {expandedId === p.id ? "Hide" : "Details"}
+                      </button>
                       <button
                         onClick={() => reVerify(p.id)}
                         disabled={verifyingId === p.id}
@@ -319,6 +368,17 @@ export default function PlacementsPage() {
                       </button>
                     </td>
                   </tr>
+                  {expandedId === p.id && (
+                    <tr className="bg-gray-50 border-t border-gray-100">
+                      <td colSpan={9} className="px-4 py-3">
+                        <PlacementDetail
+                          records={details[p.id]}
+                          loading={detailLoading === p.id}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -357,15 +417,87 @@ export default function PlacementsPage() {
   );
 }
 
+function summariseEvidence(evidence: string | null): string {
+  if (!evidence) return "—";
+  try {
+    const e = JSON.parse(evidence) as Record<string, unknown>;
+    if (typeof e.reason === "string") return e.reason;
+    if (typeof e.note === "string") return e.note;
+    if (typeof e.targetFound === "boolean")
+      return `target link ${e.targetFound ? "found" : "missing"}`;
+    if (typeof e.found === "boolean") return `found: ${e.found}`;
+    if (typeof e.httpStatus === "number") return `HTTP ${e.httpStatus}`;
+    return JSON.stringify(e).slice(0, 160);
+  } catch {
+    return String(evidence).slice(0, 160);
+  }
+}
+
+function PlacementDetail({
+  records,
+  loading,
+}: {
+  records?: VerificationRecord[];
+  loading: boolean;
+}) {
+  if (loading) {
+    return <div className="text-xs text-gray-500">Loading history…</div>;
+  }
+  if (!records || records.length === 0) {
+    return (
+      <div className="text-xs text-gray-500">
+        No verification history yet — run a check to populate it.
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div className="text-xs font-medium text-gray-500 mb-2">
+        Verification history
+      </div>
+      <table className="w-full text-xs">
+        <thead>
+          <tr className="text-left text-gray-400">
+            <th className="py-1 pr-4 font-normal">When</th>
+            <th className="py-1 pr-4 font-normal">Check</th>
+            <th className="py-1 pr-4 font-normal">Status</th>
+            <th className="py-1 font-normal">Evidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          {records.map((r) => (
+            <tr key={r.id} className="border-t border-gray-200/70">
+              <td className="py-1 pr-4 text-gray-500 whitespace-nowrap">
+                {new Date(r.checkedAt).toLocaleString()}
+              </td>
+              <td className="py-1 pr-4 capitalize text-gray-600">
+                {r.checkType}
+              </td>
+              <td className="py-1 pr-4">
+                <StatusBadge status={r.status} />
+              </td>
+              <td className="py-1 text-gray-600 max-w-[480px] truncate">
+                {summariseEvidence(r.evidence)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
     unknown: "bg-gray-100 text-gray-600",
     live: "bg-green-100 text-green-700",
     indexed: "bg-green-100 text-green-700",
     found: "bg-green-100 text-green-700",
+    passed: "bg-green-100 text-green-700",
     dead: "bg-red-100 text-red-700",
     not_indexed: "bg-red-100 text-red-700",
     not_found: "bg-red-100 text-red-700",
+    failed: "bg-red-100 text-red-700",
     error: "bg-amber-100 text-amber-700",
   };
 
@@ -377,9 +509,11 @@ function StatusBadge({ status }: { status: string }) {
     live: "Live",
     indexed: "Indexed",
     found: "Found",
+    passed: "Passed",
     dead: "Dead",
     not_indexed: "Not indexed",
     not_found: "Not found",
+    failed: "Failed",
     error: "Error",
   };
 
