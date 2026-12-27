@@ -11,6 +11,7 @@
     "start": "next start",
     "lint": "eslint",
     "verify": "node --env-file-if-exists=.env --import tsx scripts/verify.ts",
+    "test:unit": "node --import tsx --test test/unit/*.test.ts",
     "test": "DATABASE_URL=file:./prisma/dev.db tsx test/acceptance.ts"
   },
   "dependencies": {

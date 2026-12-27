@@ -104,6 +104,7 @@ production.
 | `npm run db:seed` | Create the default admin user                           |
 | `npm run db:reset`| Delete the local DB and recreate the schema             |
 | `npm run verify`  | Re-run verification on new/errored/stale placements (`-- all` for live+Google+Ahrefs) |
+| `npm run test:unit`| Unit tests for the core logic (no DB required)         |
 | `npm run test`    | Run the acceptance suite against the two sample files   |
 | `npm run lint`    | ESLint                                                  |
 
