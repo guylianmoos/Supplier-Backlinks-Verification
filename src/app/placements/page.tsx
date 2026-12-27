@@ -37,6 +37,20 @@ export default function PlacementsPage() {
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
+  // Initialise filters from the URL (?status=, ?supplier=) once on mount, so
+  // the dashboard can deep-link into a filtered view. Done in an effect (not a
+  // lazy initializer) so server and client first-render match — reading
+  // window during render would cause a hydration mismatch. The one-time
+  // post-mount setState is intentional.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const status = q.get("status");
+    const supplier = q.get("supplier");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (status && STATUS_FILTERS.includes(status)) setFilterStatus(status);
+    if (supplier) setFilterSupplier(supplier);
+  }, []);
+
   // Supplier list for the filter dropdown (once).
   useEffect(() => {
     let ignore = false;

@@ -142,11 +142,40 @@ export default function Dashboard() {
                       const pct = checked > 0 ? Math.round((s.live / checked) * 100) : null;
                       return (
                         <tr key={s.id} className="border-t border-gray-100">
-                          <td className="px-4 py-2 font-medium">{s.name}</td>
+                          <td className="px-4 py-2 font-medium">
+                            <Link
+                              href={`/placements?supplier=${s.id}`}
+                              className="text-blue-600 hover:underline"
+                            >
+                              {s.name}
+                            </Link>
+                          </td>
                           <td className="px-4 py-2 text-right">{s.total}</td>
                           <td className="px-4 py-2 text-right text-green-700">{s.live}</td>
-                          <td className="px-4 py-2 text-right text-red-700">{s.dead}</td>
-                          <td className="px-4 py-2 text-right text-amber-700">{s.error}</td>
+                          <td className="px-4 py-2 text-right text-red-700">
+                            {s.dead > 0 ? (
+                              <Link
+                                href={`/placements?supplier=${s.id}&status=dead`}
+                                className="hover:underline"
+                              >
+                                {s.dead}
+                              </Link>
+                            ) : (
+                              s.dead
+                            )}
+                          </td>
+                          <td className="px-4 py-2 text-right text-amber-700">
+                            {s.error > 0 ? (
+                              <Link
+                                href={`/placements?supplier=${s.id}&status=error`}
+                                className="hover:underline"
+                              >
+                                {s.error}
+                              </Link>
+                            ) : (
+                              s.error
+                            )}
+                          </td>
                           <td className="px-4 py-2 text-right text-gray-500">{s.unknown}</td>
                           <td className="px-4 py-2 text-right font-medium">
                             {pct === null ? "—" : `${pct}%`}

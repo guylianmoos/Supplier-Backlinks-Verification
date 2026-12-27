@@ -35,6 +35,18 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 6 — actionable dashboard drill-down (done)
+
+- Placements page now reads `?status=` and `?supplier=` from the URL on mount
+  (effect, not lazy init, to avoid an SSR/client hydration mismatch).
+- Dashboard supplier-health table links out: supplier name →
+  `/placements?supplier=…`; non-zero Dead/Error counts →
+  `…&status=dead|error`. Turns the dashboard from read-only into a jump-off
+  point for investigation.
+- Verified in-browser: `?supplier=…&status=dead` → "Placements (52)", dead
+  button active, supplier preselected; console clean. tsc + eslint + build
+  clean.
+
 ## Iteration 5 — Google indexability correctness (done)
 
 - The direct-crawl fallback (no SerpApi key) marked any indexable page as
