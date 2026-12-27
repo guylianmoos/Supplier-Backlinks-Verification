@@ -35,6 +35,21 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 10 — audit-log filtering + pagination (done)
+
+- `GET /api/audit` now takes `action`, `entity`, `page`, `pageSize` (default 50,
+  max 200) and returns `{ entries, total, page, pageSize, actions, entities }`.
+  The `actions`/`entities` lists are distinct values across the whole log (via
+  groupBy), so the filter dropdowns stay stable regardless of the active filter.
+- `/audit` page: action + entity dropdowns (populated from the API), a Clear
+  button, server-side pagination (Prev/Next, "Page x of y"), and filter-aware
+  empty state. Page resets to 1 when a filter changes.
+- Dropped the cosmetic loading-dim because a synchronous `setLoading(true)` in
+  the fetch effect trips `react-hooks/set-state-in-effect`.
+- Verified in-browser: dropdowns list the real action/entity; API filter
+  matches (compliance.review→1, nonexistent→0, entity placement→1); pagination
+  fields returned correctly. tsc + eslint + build clean.
+
 ## Iteration 9 — access-control gate tests (done)
 
 - Closes the top self-review residual item (route-level security coverage).
@@ -123,7 +138,7 @@ Reviewed the 4 iterations critically; findings and disposition:
 - Route-level integration tests (login throttle, role gates, audit writes).
   **(role gates + authenticate done — iteration 9; login-throttle limiter has
   unit tests; audit-write wiring still browser-verified only.)**
-- Audit log pagination/filtering (currently latest 100).
+- Audit log pagination/filtering (currently latest 100). **(done — iteration 10)**
 - Empty/error-state + a11y polish pass across all pages.
 - Google "indexed" wording: direct-crawl fallback proves indexability, not
   actual indexing — consider labelling it distinctly in the UI. **(done —

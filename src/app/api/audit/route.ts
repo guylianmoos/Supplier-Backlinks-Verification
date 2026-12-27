@@ -2,10 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import type { Prisma } from "@prisma/client";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
-  const limit = Math.min(parseInt(searchParams.get("limit") || "100"), 500);
+  const pageSize = Math.min(
+    Math.max(parseInt(searchParams.get("pageSize") || "50", 10) || 50, 1),
+    200
+  );
+  const page = Math.max(parseInt(searchParams.get("page") || "1", 10) || 1, 1);
+  const action = searchParams.get("action")?.trim() || undefined;
+  const entity = searchParams.get("entity")?.trim() || undefined;
 
   try {
     const user = await requireAuth(await cookies());
@@ -13,12 +20,32 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Admin only" }, { status: 403 });
     }
 
-    const entries = await prisma.auditLog.findMany({
-      orderBy: { createdAt: "desc" },
-      take: limit,
-    });
+    const where: Prisma.AuditLogWhereInput = {};
+    if (action) where.action = action;
+    if (entity) where.entity = entity;
 
-    return NextResponse.json({ entries });
+    const [entries, total, actionGroups, entityGroups] = await Promise.all([
+      prisma.auditLog.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.auditLog.count({ where }),
+      // Distinct values across the WHOLE log (not the filtered/paged slice) so
+      // the filter dropdowns stay stable regardless of the current selection.
+      prisma.auditLog.groupBy({ by: ["action"], orderBy: { action: "asc" } }),
+      prisma.auditLog.groupBy({ by: ["entity"], orderBy: { entity: "asc" } }),
+    ]);
+
+    return NextResponse.json({
+      entries,
+      total,
+      page,
+      pageSize,
+      actions: actionGroups.map((g) => g.action),
+      entities: entityGroups.map((g) => g.entity),
+    });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 401 });
   }
