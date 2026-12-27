@@ -8,6 +8,7 @@ export async function GET(request: NextRequest) {
   const supplierId = searchParams.get("supplierId");
   const projectId = searchParams.get("projectId");
   const liveStatus = searchParams.get("liveStatus");
+  const q = searchParams.get("q")?.trim();
   const page = parseInt(searchParams.get("page") || "1");
   const limit = parseInt(searchParams.get("limit") || "50");
 
@@ -16,6 +17,15 @@ export async function GET(request: NextRequest) {
     if (supplierId) where.supplierId = supplierId;
     if (projectId) where.projectId = projectId;
     if (liveStatus) where.liveStatus = liveStatus;
+    if (q) {
+      // Free-text search over the URL/anchor fields. SQLite's LIKE is
+      // case-insensitive for ASCII, which is all URLs/anchors contain here.
+      where.OR = [
+        { sourceUrl: { contains: q } },
+        { targetUrl: { contains: q } },
+        { anchor: { contains: q } },
+      ];
+    }
 
     const [placements, total] = await Promise.all([
       prisma.placement.findMany({

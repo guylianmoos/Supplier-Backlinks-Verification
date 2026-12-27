@@ -36,6 +36,16 @@ export default function PlacementsPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  // Debounce the search box so typing doesn't fire a request per keystroke.
+  // The setState runs in a timeout callback (asynchronous), so it does not
+  // trip react-hooks/set-state-in-effect.
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
 
   // Initialise filters from the URL (?status=, ?supplier=) once on mount, so
   // the dashboard can deep-link into a filtered view. Done in an effect (not a
@@ -73,6 +83,7 @@ export default function PlacementsPage() {
     });
     if (filterStatus) params.set("liveStatus", filterStatus);
     if (filterSupplier) params.set("supplierId", filterSupplier);
+    if (debouncedSearch) params.set("q", debouncedSearch);
     return params;
   }
 
@@ -81,6 +92,7 @@ export default function PlacementsPage() {
     const params = new URLSearchParams({ page: String(page), limit: "50" });
     if (filterStatus) params.set("liveStatus", filterStatus);
     if (filterSupplier) params.set("supplierId", filterSupplier);
+    if (debouncedSearch) params.set("q", debouncedSearch);
 
     fetch(`/api/placements?${params}`)
       .then((r) => r.json())
@@ -95,7 +107,7 @@ export default function PlacementsPage() {
     return () => {
       ignore = true;
     };
-  }, [page, filterStatus, filterSupplier, refreshKey]);
+  }, [page, filterStatus, filterSupplier, debouncedSearch, refreshKey]);
 
   async function reVerify(id: string) {
     setVerifyingId(id);
@@ -177,6 +189,17 @@ export default function PlacementsPage() {
           <span className="text-gray-400 text-lg font-normal">({total})</span>
         </h1>
         <div className="flex gap-2 items-center flex-wrap">
+          <input
+            type="search"
+            aria-label="Search placements by URL or anchor"
+            placeholder="Search URL or anchor…"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            className="px-3 py-1.5 rounded-lg text-xs border border-gray-300 bg-white w-56"
+          />
           {STATUS_FILTERS.map((status) => (
             <button
               key={status}
@@ -227,7 +250,9 @@ export default function PlacementsPage() {
         <div className="text-center py-16 text-gray-500">Loading...</div>
       ) : placements.length === 0 ? (
         <div className="text-center py-16 text-gray-500">
-          No placements found. Upload a file to get started.
+          {debouncedSearch || filterStatus || filterSupplier
+            ? "No placements match these filters."
+            : "No placements found. Upload a file to get started."}
         </div>
       ) : (
         <>

@@ -35,6 +35,20 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 13 — placements text search (done)
+
+- With 512 placements across paged lists there was no way to find a specific
+  URL — only status/supplier filters. Added free-text search.
+- `GET /api/placements` now accepts `q`, matching `sourceUrl`/`targetUrl`/
+  `anchor` via `contains` (SQLite LIKE is case-insensitive for ASCII, which is
+  all URLs/anchors hold). Combines with the existing status/supplier filters.
+- Placements page: a debounced (300 ms) search input; typing resets to page 1;
+  the empty state now reads "No placements match these filters" when any
+  filter/search is active vs the first-run upload prompt otherwise.
+- Verified in-browser: "betprime" → 2 matching rows (title "(2)"), a nonsense
+  query → 0 rows + the filtered empty message; console clean. tsc + eslint +
+  build clean.
+
 ## Iteration 12 — route-level login-throttle tests (done)
 
 - The login route (`POST /api/auth/login`) is self-contained — takes a
