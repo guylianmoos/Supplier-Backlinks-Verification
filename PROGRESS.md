@@ -35,6 +35,21 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 12 — route-level login-throttle tests (done)
+
+- The login route (`POST /api/auth/login`) is self-contained — takes a
+  `NextRequest`, no `next/headers` — so it can be driven directly in a test.
+- `test/integration/login-route.test.ts` (8 tests) constructs real
+  NextRequests against the isolated DB and asserts: 400 on missing fields, 401
+  on wrong password, 200 + httpOnly `auth_token` cookie on success; the 8-per
+  IP+email cap (9th → 429 with Retry-After), that a correct password is also
+  blocked once the cap is hit, that a success resets the counter, and that the
+  per-IP cap (30) blocks credential stuffing across many emails while staying
+  scoped to the IP.
+- Now 35 unit + 20 integration tests, all green. tsc + eslint clean. This
+  closes the login-throttle half of the route-test residual (the limiter itself
+  already had unit tests; this proves the wiring in the route).
+
 ## Iteration 11 — accessibility: accessible names for form controls (done)
 
 - Form controls that had only a *visual* label (a sibling `<label>` block, no
@@ -147,8 +162,8 @@ Reviewed the 4 iterations critically; findings and disposition:
 ### Residual backlog (not yet done)
 
 - Route-level integration tests (login throttle, role gates, audit writes).
-  **(role gates + authenticate done — iteration 9; login-throttle limiter has
-  unit tests; audit-write wiring still browser-verified only.)**
+  **(role gates + authenticate done — iteration 9; login-throttle route tested
+  — iteration 12; audit-write wiring still browser-verified only.)**
 - Audit log pagination/filtering (currently latest 100). **(done — iteration 10)**
 - Empty/error-state + a11y polish pass across all pages.
 - Google "indexed" wording: direct-crawl fallback proves indexability, not
