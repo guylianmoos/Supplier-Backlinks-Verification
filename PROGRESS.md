@@ -35,6 +35,19 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 7 — reproducible import integration test (done)
+
+- Added `test/integration/import.test.ts`: builds synthetic `.xlsx` workbooks
+  in memory and runs the real processUpload → dedup → confirmImport against an
+  **isolated** SQLite DB (`prisma/test.db`, gitignored), so the headline
+  acceptance criteria run anywhere without `~/Downloads` files or touching the
+  dev DB.
+- Covers: one placement per source URL, identical re-upload → 0 new, modified
+  file → only the new URL, and www/trailing-slash/case variants dedupe to one.
+- `npm run test:integration` (pushes schema to the test DB, then runs). 4/4
+  green. Dropped a `--force-reset` that tripped Prisma's destructive-action
+  guard — not needed (the test resets rows itself).
+
 ## Iteration 6 — actionable dashboard drill-down (done)
 
 - Placements page now reads `?status=` and `?supplier=` from the URL on mount

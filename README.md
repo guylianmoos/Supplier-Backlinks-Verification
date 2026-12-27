@@ -105,6 +105,7 @@ production.
 | `npm run db:reset`| Delete the local DB and recreate the schema             |
 | `npm run verify`  | Re-run verification on new/errored/stale placements (`-- all` for live+Google+Ahrefs) |
 | `npm run test:unit`| Unit tests for the core logic (no DB required)         |
+| `npm run test:integration`| Import/dedup engine tests on an isolated test DB (synthetic workbooks) |
 | `npm run test`    | Run the acceptance suite against the two sample files   |
 | `npm run lint`    | ESLint                                                  |
 

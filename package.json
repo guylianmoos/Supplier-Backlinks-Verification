@@ -12,6 +12,7 @@
     "lint": "eslint",
     "verify": "node --env-file-if-exists=.env --import tsx scripts/verify.ts",
     "test:unit": "node --import tsx --test test/unit/*.test.ts",
+    "test:integration": "DATABASE_URL=file:./test.db prisma db push --skip-generate --accept-data-loss && DATABASE_URL=file:./test.db node --import tsx --test test/integration/*.test.ts",
     "test": "DATABASE_URL=file:./prisma/dev.db tsx test/acceptance.ts"
   },
   "dependencies": {

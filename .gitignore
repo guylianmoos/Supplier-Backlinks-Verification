@@ -36,9 +36,9 @@ yarn-error.log*
 # vercel
 .vercel
 
-# database
-/prisma/dev.db
-/prisma/*.db-journal
+# database (any location — SQLite paths resolve relative to prisma/)
+*.db
+*.db-journal
 
 # generated exports (supplier deliverables, not source)
 /dead-links.csv
