@@ -139,11 +139,20 @@ export async function checkGoogleIndexDirect(
 
     const isIndexable = !hasNoindexHeader && !hasNoindexMeta;
 
+    // A direct crawl can only prove a determinate NEGATIVE: an explicit
+    // noindex means the page won't be indexed -> "failed". "Indexable" does
+    // NOT prove the page is actually in Google's index (that needs SerpApi),
+    // so per the project rule it stays inconclusive -> "unknown", never a
+    // false "passed"/"indexed".
     return {
-      status: isIndexable ? "passed" : "failed",
+      status: isIndexable ? "unknown" : "failed",
       evidence: {
         method: "direct-crawl",
         isIndexable,
+        indexingConfirmed: false,
+        note: isIndexable
+          ? "Page allows indexing, but actual Google indexing is unconfirmed without SerpApi"
+          : "Page blocks indexing (noindex)",
         hasNoindexHeader,
         hasNoindexMeta,
         xRobotsTag: xRobotsTag || null,

@@ -35,6 +35,17 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 5 — Google indexability correctness (done)
+
+- The direct-crawl fallback (no SerpApi key) marked any indexable page as
+  `passed`/`indexed`, overstating a result the crawl can't prove. Per the
+  project rule "inconclusive → unknown", changed it so **indexable → unknown**
+  (actual indexing unconfirmed) and only an explicit **noindex → failed**.
+- Data correction: with no SerpApi key every stored `indexed` came from the
+  fallback, so reset 413 `indexed` → `unknown` (append-only VerificationResult
+  history untouched). Dashboard now honestly shows Google as unconfirmed.
+- tsc + eslint + build clean.
+
 ## Self-review round (multi-perspective)
 
 Reviewed the 4 iterations critically; findings and disposition:
