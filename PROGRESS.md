@@ -35,6 +35,31 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Self-review round (multi-perspective)
+
+Reviewed the 4 iterations critically; findings and disposition:
+
+- **Security:** per-IP+email login limit still let one IP try 8 passwords
+  against many accounts → **fixed**: added a per-IP cap (30/15 min). Limiter is
+  per-process; multi-instance needs a shared store (documented).
+- **QA:** no automated coverage for API routes / audit wiring (only libs +
+  browser checks). Acceptable for now; a route-level integration harness is a
+  future item. Audit writes swallow errors by design (log to console) so they
+  never break the audited op.
+- **Domain:** audit rows show entity IDs, not human names — fine for a trail.
+  Re-verify runs the "live" check only; google/ahrefs re-check stays on the
+  Verification page / `npm run verify`.
+- **Product/end-user:** CSV exports cover the full filtered set (not just the
+  page); empty/error states present on new pages.
+
+### Residual backlog (not yet done)
+
+- Route-level integration tests (login throttle, role gates, audit writes).
+- Audit log pagination/filtering (currently latest 100).
+- Empty/error-state + a11y polish pass across all pages.
+- Google "indexed" wording: direct-crawl fallback proves indexability, not
+  actual indexing — consider labelling it distinctly in the UI.
+
 ## Iteration 4 — audit log for sensitive mutations (done)
 
 - Added `AuditLog` model (schema + `prisma db push`, additive) and
