@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
+import { csvCell } from "@/lib/csv";
 
 interface Placement {
   id: string;
@@ -185,10 +186,7 @@ export default function PlacementsPage() {
         "supplier",
         "lastCheckedAt",
       ];
-      const esc = (v: unknown) => {
-        const s = v == null ? "" : String(v);
-        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-      };
+      const esc = csvCell;
       const lines = [header.join(",")];
       for (const p of rows) {
         lines.push(

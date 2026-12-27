@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { csvCell } from "@/lib/csv";
 
 type Placement = {
   id: string;
@@ -99,10 +100,7 @@ export default function CompliancePage() {
       if (!res.ok) return;
       const data = await res.json();
       const rows: Placement[] = data.placements || [];
-      const esc = (v: unknown) => {
-        const s = v == null ? "" : String(v);
-        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-      };
+      const esc = csvCell;
       const header = [
         "sourceUrl",
         "targetUrl",

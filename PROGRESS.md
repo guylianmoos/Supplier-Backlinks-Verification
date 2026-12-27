@@ -35,6 +35,24 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 15 — correctness review of the 22 unpushed commits (done)
+
+- Ran a medium code review over `origin/main..HEAD` (the whole unpushed stack).
+  Verified the security-sensitive paths: `proxy.ts` now validates the JWT (not
+  just presence) and 401s API routes; team PATCH/DELETE enforce admin and
+  protect the last admin; the import/order-line dedup is append-safe; stats
+  groupBy, remembered-mapping save/load keys, and the login-throttle wiring all
+  check out.
+- **Fixed (important, security):** CSV exports (placements + compliance) wrote
+  supplier-controlled text with only RFC-4180 quoting → formula injection when
+  opened in Excel/Sheets. Added `src/lib/csv.ts` `csvCell()` (apostrophe-prefix
+  for leading `= + - @` / control chars, quotes CR too), wired into both
+  exports, with `test/unit/csv.test.ts` (5 tests).
+- **Reviewed, left as-is (nit):** `parseOrderDateValue` now drops bare numbers
+  outside the Excel-serial range (e.g. a "2026" year cell) — defensible; real
+  dates arrive as serials or date strings.
+- 40 unit + 20 integration tests green. tsc + eslint + build clean.
+
 ## Iteration 14 — per-placement verification history (done)
 
 - Status badges told you a link was dead/error but not *why*. Added a detail
