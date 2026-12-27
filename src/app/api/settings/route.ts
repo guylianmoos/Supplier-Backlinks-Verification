@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { requireAuth } from "@/lib/auth";
 import { getAllSettings, setSetting } from "@/lib/settings";
+import { logAudit } from "@/lib/audit";
 
 export async function GET() {
   try {
@@ -24,6 +25,14 @@ export async function PATCH(request: NextRequest) {
     for (const [key, value] of Object.entries(body)) {
       await setSetting(key, String(value));
     }
+
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "settings.update",
+      entity: "setting",
+      details: body,
+    });
 
     const settings = await getAllSettings();
     return NextResponse.json(settings);

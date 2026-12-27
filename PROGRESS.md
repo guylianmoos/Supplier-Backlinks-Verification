@@ -11,7 +11,7 @@ Supplier Delivery Verification app. Newest iteration on top.
 - [x] Placements: supplier filter + single-row re-verify
 - [x] Login rate limiting (brute-force hardening)
 - [x] `/api/placements/[id]/verify` surfaced in the UI (iteration 2 re-verify)
-- [ ] Audit log for mutations (Phase 4 of the original plan)
+- [x] Audit log for sensitive mutations (Phase 4 of the original plan)
 - [ ] Empty/error states and accessibility polish
 
 ## Decisions & assumptions
@@ -34,6 +34,19 @@ one non-interactively (`could not read Username`). **Commits are landing on
 local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
+
+## Iteration 4 — audit log for sensitive mutations (done)
+
+- Added `AuditLog` model (schema + `prisma db push`, additive) and
+  `src/lib/audit.ts` `logAudit()` (never throws).
+- Wired into: compliance review + scan, team role-change + removal, settings
+  update, import confirm — each records acting user, action, entity, entityId,
+  and JSON details.
+- `GET /api/audit` (admin-only) + `/audit` page (admin nav link) showing a
+  colour-coded, timestamped trail.
+- Verified in-browser: a compliance "approve" produced an audit row
+  (`compliance.review`, entity `placement`, correct id, acting admin); page
+  renders, console clean. tsc + eslint + build all clean; 32 unit tests green.
 
 ## Iteration 3 — login brute-force hardening (done)
 

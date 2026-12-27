@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { logAudit } from "@/lib/audit";
 
 export async function GET() {
   try {
@@ -52,6 +53,15 @@ export async function PATCH(req: NextRequest) {
       data: { role },
     });
 
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "team.role",
+      entity: "user",
+      entityId: userId,
+      details: { role },
+    });
+
     return NextResponse.json({ success: true });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
@@ -83,6 +93,14 @@ export async function DELETE(req: NextRequest) {
     }
 
     await prisma.user.delete({ where: { id: userId } });
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "team.remove",
+      entity: "user",
+      entityId: userId,
+      details: { removedEmail: target?.email ?? null },
+    });
     return NextResponse.json({ success: true });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });

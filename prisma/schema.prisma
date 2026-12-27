@@ -17,6 +17,19 @@ model User {
   importBatches ImportBatch[]
 }
 
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  userEmail String // captured at write time so the trail survives user deletion
+  action    String // e.g. compliance.review, team.role, team.remove, settings.update, import.confirm
+  entity    String // e.g. placement, user, setting, import-batch
+  entityId  String?
+  details   String? // optional JSON context
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
 model Project {
   id        String      @id @default(uuid())
   name      String

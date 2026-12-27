@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { requireRole, authErrorResponse } from "@/lib/auth";
 import { confirmImport } from "@/lib/import";
+import { logAudit } from "@/lib/audit";
 
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ batchId: string }> }
 ) {
   try {
-    await requireRole(await cookies(), "editor");
+    const user = await requireRole(await cookies(), "editor");
     const { batchId } = await params;
     const body = await request.json();
     const { supplierId, projectId } = body;
@@ -21,6 +22,14 @@ export async function POST(
     }
 
     const result = await confirmImport(batchId, supplierId, projectId);
+    await logAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: "import.confirm",
+      entity: "import-batch",
+      entityId: batchId,
+      details: { supplierId, projectId: projectId ?? null, ...result },
+    });
     return NextResponse.json(result);
   } catch (error) {
     const authErr = authErrorResponse(error);

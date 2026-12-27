@@ -36,6 +36,7 @@ export default function Nav() {
 
   if (user?.role === "admin") {
     links.push({ href: "/team", label: "Team" });
+    links.push({ href: "/audit", label: "Audit" });
   }
 
   return (

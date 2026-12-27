@@ -170,5 +170,9 @@ test/
   not just the presence of a cookie.
 - All mutating API routes additionally enforce a minimum role (`editor` for
   imports/verification, `admin` for team and settings).
+- Repeated failed logins are rate-limited (per IP + email).
+- Sensitive mutations (compliance reviews, role changes, settings edits, import
+  confirmations) are written to an append-only audit log, viewable by admins at
+  `/audit`.
 - Use anonymized fixtures for automated tests; handle real commercial data only
   in an approved environment with company credentials.

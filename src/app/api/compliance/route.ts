@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { runComplianceScan, updateComplianceStatus } from "@/lib/compliance";
+import { logAudit } from "@/lib/audit";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
@@ -62,6 +63,13 @@ export async function POST(request: NextRequest) {
 
     if (action === "scan") {
       const result = await runComplianceScan();
+      await logAudit({
+        userId: user.id,
+        userEmail: user.email,
+        action: "compliance.scan",
+        entity: "placement",
+        details: result,
+      });
       return NextResponse.json(result);
     }
 
@@ -70,6 +78,14 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Invalid status" }, { status: 400 });
       }
       await updateComplianceStatus(placementId, status);
+      await logAudit({
+        userId: user.id,
+        userEmail: user.email,
+        action: "compliance.review",
+        entity: "placement",
+        entityId: placementId,
+        details: { status },
+      });
       return NextResponse.json({ success: true });
     }
 
