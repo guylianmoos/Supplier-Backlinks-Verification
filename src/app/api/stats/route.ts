@@ -96,6 +96,12 @@ export async function GET() {
       ahrefs,
       suppliers: supplierBreakdown,
       recentBatches,
+      // Whether Google indexing can be *confirmed*. Without a SerpApi key the
+      // checker falls back to a direct crawl, which can only prove a page
+      // blocks indexing (noindex); it can never prove a page is actually in
+      // Google's index, so "Indexed" stays 0 and crawlable pages read as
+      // unconfirmed. Surfaced so the dashboard can explain that honestly.
+      serpApiConfigured: Boolean(process.env.SERPAPI_API_KEY),
     });
   } catch (error) {
     console.error("Stats error:", error);

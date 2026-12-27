@@ -35,6 +35,21 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 8 — honest Google-indexing labelling (done)
+
+- Closes the self-review item: a direct crawl proves *indexability*, not actual
+  Google indexing, so the UI must not imply "indexed".
+- `GET /api/stats` now returns `serpApiConfigured` (reads env server-side).
+- Dashboard Google panel, when no SerpApi key: relabels "Unchecked" →
+  **Unconfirmed** and "Not indexed" → **Blocks indexing**, and adds a caption
+  explaining crawlable pages can't be confirmed as indexed. With a key the
+  original wording stands.
+- Placements `StatusBadge` now renders human labels ("Not indexed", "Not found",
+  "Unknown") instead of raw snake_case DB values.
+- Verified in-browser: dashboard shows Indexed 0 / Error 99 / Unconfirmed 413 +
+  caption; placements badges read "Dead"/"Unknown". tsc + eslint + build clean;
+  32 unit + 4 integration tests green.
+
 ## Iteration 7 — reproducible import integration test (done)
 
 - Added `test/integration/import.test.ts`: builds synthetic `.xlsx` workbooks
@@ -94,7 +109,8 @@ Reviewed the 4 iterations critically; findings and disposition:
 - Audit log pagination/filtering (currently latest 100).
 - Empty/error-state + a11y polish pass across all pages.
 - Google "indexed" wording: direct-crawl fallback proves indexability, not
-  actual indexing — consider labelling it distinctly in the UI.
+  actual indexing — consider labelling it distinctly in the UI. **(done —
+  iteration 8)**
 
 ## Iteration 4 — audit log for sensitive mutations (done)
 

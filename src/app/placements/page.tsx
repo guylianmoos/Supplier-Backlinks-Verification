@@ -343,11 +343,25 @@ function StatusBadge({ status }: { status: string }) {
     error: "bg-amber-100 text-amber-700",
   };
 
+  // Human-readable labels — the raw DB values carry underscores and some are
+  // ambiguous out of context (e.g. "not_indexed" can mean a noindex directive
+  // when Google can only be checked by direct crawl).
+  const labels: Record<string, string> = {
+    unknown: "Unknown",
+    live: "Live",
+    indexed: "Indexed",
+    found: "Found",
+    dead: "Dead",
+    not_indexed: "Not indexed",
+    not_found: "Not found",
+    error: "Error",
+  };
+
   return (
     <span
       className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${styles[status] || styles.unknown}`}
     >
-      {status}
+      {labels[status] || status}
     </span>
   );
 }

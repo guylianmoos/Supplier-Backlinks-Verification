@@ -32,6 +32,7 @@ interface Stats {
     confirmedAt: string;
     supplier?: { name: string };
   }>;
+  serpApiConfigured?: boolean;
 }
 
 export default function Dashboard() {
@@ -104,10 +105,15 @@ export default function Dashboard() {
               title="Google index"
               segments={[
                 { label: "Indexed", value: stats.google.indexed ?? 0, color: "bg-green-500", text: "text-green-700" },
-                { label: "Not indexed", value: stats.google.not_indexed ?? 0, color: "bg-red-500", text: "text-red-700" },
+                { label: stats.serpApiConfigured === false ? "Blocks indexing" : "Not indexed", value: stats.google.not_indexed ?? 0, color: "bg-red-500", text: "text-red-700" },
                 { label: "Error", value: stats.google.error ?? 0, color: "bg-amber-500", text: "text-amber-700" },
-                { label: "Unchecked", value: stats.google.unknown ?? 0, color: "bg-gray-300", text: "text-gray-500" },
+                { label: stats.serpApiConfigured === false ? "Unconfirmed" : "Unchecked", value: stats.google.unknown ?? 0, color: "bg-gray-300", text: "text-gray-500" },
               ]}
+              note={
+                stats.serpApiConfigured === false
+                  ? "No SerpApi key: indexing can't be confirmed. Crawlable pages read as Unconfirmed; only an explicit noindex counts as Blocks indexing."
+                  : undefined
+              }
             />
             <CheckPanel
               title="Ahrefs backlinks"
@@ -234,9 +240,11 @@ function StatCard({ label, value }: { label: string; value: number }) {
 function CheckPanel({
   title,
   segments,
+  note,
 }: {
   title: string;
   segments: Array<{ label: string; value: number; color: string; text: string }>;
+  note?: string;
 }) {
   const total = segments.reduce((a, s) => a + s.value, 0);
   return (
@@ -269,6 +277,11 @@ function CheckPanel({
           </div>
         ))}
       </div>
+      {note && (
+        <p className="mt-3 pt-2 border-t border-gray-100 text-[11px] leading-snug text-gray-400">
+          {note}
+        </p>
+      )}
     </div>
   );
 }
