@@ -215,6 +215,7 @@ export default function TeamPage() {
                 <td className="px-6 py-3">
                   {isAdmin && u.id !== currentUser?.id ? (
                     <select
+                      aria-label={`Change role for ${u.name}`}
                       value={u.role}
                       onChange={(e) => handleRoleChange(u.id, e.target.value)}
                       className="rounded border border-gray-300 px-2 py-1 text-xs"

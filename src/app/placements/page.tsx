@@ -196,6 +196,7 @@ export default function PlacementsPage() {
           ))}
           {suppliers.length > 1 && (
             <select
+              aria-label="Filter by supplier"
               value={filterSupplier}
               onChange={(e) => {
                 setLoading(true);

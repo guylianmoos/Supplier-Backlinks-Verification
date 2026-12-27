@@ -218,6 +218,7 @@ export default function VerificationPage() {
               Batch size
             </label>
             <select
+              aria-label="Batch size"
               value={batchSize}
               onChange={(e) => setBatchSize(Number(e.target.value))}
               className="border border-gray-300 rounded px-3 py-1.5 text-sm"
@@ -302,6 +303,7 @@ export default function VerificationPage() {
                 </label>
                 <input
                   type="number"
+                  aria-label={label}
                   value={settings[key] || ""}
                   onChange={(e) =>
                     setSettings((prev) => ({ ...prev, [key]: e.target.value }))

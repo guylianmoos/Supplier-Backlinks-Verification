@@ -35,6 +35,17 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 11 — accessibility: accessible names for form controls (done)
+
+- Form controls that had only a *visual* label (a sibling `<label>` block, no
+  `htmlFor`/`id`) or none were invisible to screen readers. Added `aria-label`s:
+  placements supplier filter, verification batch-size select + freshness number
+  inputs, team per-row role select (`Change role for <name>`).
+- Verified in-browser: every `<select>`/`<input>` on placements, verification
+  and team now has an accessible name (0 unlabelled, checkboxes excluded as they
+  are wrapped in `<label>`). Login already used `htmlFor`/`id`. tsc + eslint +
+  build clean.
+
 ## Iteration 10 — audit-log filtering + pagination (done)
 
 - `GET /api/audit` now takes `action`, `entity`, `page`, `pageSize` (default 50,
