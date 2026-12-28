@@ -41,6 +41,7 @@ export default function PlacementsPage() {
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState("");
   const [filterSupplier, setFilterSupplier] = useState("");
+  const [filterProject, setFilterProject] = useState("");
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
@@ -68,9 +69,11 @@ export default function PlacementsPage() {
     const q = new URLSearchParams(window.location.search);
     const status = q.get("status");
     const supplier = q.get("supplier");
+    const project = q.get("project");
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (status && STATUS_FILTERS.includes(status)) setFilterStatus(status);
     if (supplier) setFilterSupplier(supplier);
+    if (project) setFilterProject(project);
   }, []);
 
   // Supplier list for the filter dropdown (once).
@@ -95,6 +98,7 @@ export default function PlacementsPage() {
     });
     if (filterStatus) params.set("liveStatus", filterStatus);
     if (filterSupplier) params.set("supplierId", filterSupplier);
+    if (filterProject) params.set("projectId", filterProject);
     if (debouncedSearch) params.set("q", debouncedSearch);
     return params;
   }
@@ -104,6 +108,7 @@ export default function PlacementsPage() {
     const params = new URLSearchParams({ page: String(page), limit: "50" });
     if (filterStatus) params.set("liveStatus", filterStatus);
     if (filterSupplier) params.set("supplierId", filterSupplier);
+    if (filterProject) params.set("projectId", filterProject);
     if (debouncedSearch) params.set("q", debouncedSearch);
 
     fetch(`/api/placements?${params}`)
@@ -119,7 +124,7 @@ export default function PlacementsPage() {
     return () => {
       ignore = true;
     };
-  }, [page, filterStatus, filterSupplier, debouncedSearch, refreshKey]);
+  }, [page, filterStatus, filterSupplier, filterProject, debouncedSearch, refreshKey]);
 
   async function loadDetail(id: string) {
     setDetailLoading(id);
@@ -230,6 +235,22 @@ export default function PlacementsPage() {
           <span className="text-gray-400 text-lg font-normal">({total})</span>
         </h1>
         <div className="flex gap-2 items-center flex-wrap">
+          {filterProject && (
+            <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs bg-indigo-50 text-indigo-700 border border-indigo-200">
+              Project filter
+              <button
+                onClick={() => {
+                  setLoading(true);
+                  setFilterProject("");
+                  setPage(1);
+                }}
+                aria-label="Clear project filter"
+                className="font-bold hover:text-indigo-900"
+              >
+                ×
+              </button>
+            </span>
+          )}
           <input
             type="search"
             aria-label="Search placements by URL or anchor"
@@ -291,7 +312,7 @@ export default function PlacementsPage() {
         <div className="text-center py-16 text-gray-500">Loading...</div>
       ) : placements.length === 0 ? (
         <div className="text-center py-16 text-gray-500">
-          {debouncedSearch || filterStatus || filterSupplier
+          {debouncedSearch || filterStatus || filterSupplier || filterProject
             ? "No placements match these filters."
             : "No placements found. Upload a file to get started."}
         </div>

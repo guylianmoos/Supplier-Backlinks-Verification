@@ -35,6 +35,28 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 22 — projects management page + project filter (done)
+
+- **Gap found:** `/upload` and the dedup engine already supported assigning an
+  import to a *project* (and `/api/projects` had GET+POST), but there was **no
+  UI to create a project** — so the upload dropdown was permanently empty and
+  the project dimension was effectively dead. Fixed the dead dimension.
+- `src/app/projects/page.tsx` (new): client page listing projects with their
+  placement/order counts, an admin/editor-gated create form (name, domain,
+  market), and deep-links from the placement count to
+  `/placements?project=<id>`. Loading/empty/error states included.
+- `src/app/nav.tsx`: added a "Projects" nav link after Orders.
+- `src/app/placements/page.tsx`: added a URL-driven `?project=` filter (read on
+  mount, sent as `projectId`) and a dismissible "Project filter ×" chip that
+  clears it and resets paging.
+- **Verified in browser:** created two projects via the form (list updated to
+  "Projects (2)", form cleared); `/api/projects` returns them; the
+  `/placements?project=<id>` deep-link shows the chip and the correct
+  (empty, 0-placement) filtered state; the chip × clears the filter. tsc=0,
+  eslint clean, `next build` compiled with `/projects` + `/api/projects`
+  present. No app console errors (the only 401s were stale-cookie artifacts
+  from the eval-based test harness, not reproducible via the login form).
+
 ## Iteration 21 — continuous-integration workflow (done)
 
 - The repo had a comprehensive suite (53 unit + 26 integration) but nothing ran
