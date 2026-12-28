@@ -35,6 +35,20 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 19 — dedup 'changed' test + fix concurrent-DB test race (done)
+
+- Added a test for acceptance criterion 3's "changed" path: re-uploading an
+  existing source URL with a different anchor is categorised `changed` (not
+  new), and confirm updates the placement **in place** (no duplicate row); the
+  placement's current anchor reflects the latest delivered value. (Clarified a
+  wrong assumption: the append-only guarantee is about VerificationResult
+  history, not the placement's current anchor/target.)
+- **Fixed a real test-infra bug:** the integration files each wipe all tables
+  in `before()`, but `node --test` runs files concurrently against one shared
+  SQLite DB — the resets interleaved and made multi-section tests flap. Added
+  `--test-concurrency=1` to the `test:integration` script so files run serially.
+- 53 unit + 23 integration tests green. tsc + eslint clean.
+
 ## Iteration 18 — verification-checker unit tests (done)
 
 - The live/Google checkers encode the core verification rules but had zero

@@ -81,5 +81,29 @@ test("URL variants (www / trailing slash / case) dedupe to the same placement", 
   const preview = await processUpload(workbook(variant), "variant.xlsx", supplierId);
   assert.equal(preview.summary.newPlacements, 0);
   assert.equal(await prisma.placement.count(), 4);
+});
+
+test("a changed anchor on an existing source URL is categorised 'changed' (not new) and updates the placement in place — no duplicate row", async () => {
+  const changed = [
+    HEADER,
+    ["https://blog-a.example/post-1", "a totally different anchor", "client.com"],
+  ];
+  const preview = await processUpload(workbook(changed), "changed.xlsx", supplierId);
+  assert.equal(preview.summary.newPlacements, 0);
+  assert.equal(preview.summary.changedRecords, 1);
+
+  const result = await confirmImport(preview.batchId, supplierId);
+  // No new placement row is created — the same source URL is updated in place.
+  assert.equal(result.placementsCreated, 0);
+  assert.equal(await prisma.placement.count(), 4);
+
+  // The placement's current anchor reflects the latest delivered value. (The
+  // append-only guarantee is about VerificationResult history, not the
+  // placement's current anchor/target.)
+  const p = await prisma.placement.findUnique({
+    where: { normalizedSourceUrl: "https://blog-a.example/post-1" },
+  });
+  assert.equal(p?.anchor, "a totally different anchor");
+
   await prisma.$disconnect();
 });
