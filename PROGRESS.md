@@ -35,6 +35,16 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 20 — logAudit contract tests (done)
+
+- Closes the last QA residual (audit-write wiring was browser-verified only).
+  `test/integration/audit-log.test.ts` (3 tests): logAudit persists all fields
+  with JSON-serialised details; stores null details/userId when omitted; and —
+  the key guarantee — NEVER throws even when details can't be serialised (a
+  BigInt forces JSON.stringify to throw), writing no partial row, so a logging
+  failure can't break the audited operation.
+- 53 unit + 26 integration tests green. tsc + eslint clean.
+
 ## Iteration 19 — dedup 'changed' test + fix concurrent-DB test race (done)
 
 - Added a test for acceptance criterion 3's "changed" path: re-uploading an
