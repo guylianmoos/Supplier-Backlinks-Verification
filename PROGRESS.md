@@ -35,6 +35,19 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 23 — test coverage for the projects API (done)
+
+- The projects feature shipped in iteration 22 had only manual browser
+  verification. Added `test/integration/projects-api.test.ts` (3 tests) that
+  drives the real `GET /api/projects` handler against the isolated DB and locks
+  in the contract the Projects page and the upload project-dropdown consume:
+  projects come back ordered by name, each carries a `_count` of its placements
+  and orders, and an omitted market round-trips as `null`.
+- The POST role gate is already covered generically by `auth-gates.test.ts`
+  (requireRole('editor')); this file guards the read shape the UI reads.
+- Suite now 29 integration + 53 unit = **82 tests**, all green. tsc=0, eslint
+  clean.
+
 ## Iteration 22 — projects management page + project filter (done)
 
 - **Gap found:** `/upload` and the dedup engine already supported assigning an
