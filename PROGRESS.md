@@ -35,6 +35,33 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 24 — complete projects CRUD: guarded edit + delete (done)
+
+- Projects could only be created/listed — a typo in a name/domain was stuck
+  forever and there was no way to remove a project. Completed the CRUD.
+- `src/app/api/projects/[id]/route.ts` (new): `PATCH` (editor) edits
+  name/domain/market with per-field validation (name/domain non-empty; market
+  may be cleared to null); `DELETE` (editor) removes a project but is **guarded**
+  — it refuses with 409 when the project still has linked placements or orders,
+  because `Placement.projectId`/`Order.projectId` are optional FKs and a raw
+  delete would silently null them and lose the assignment. Both audited
+  (`project.update` / `project.delete`).
+- `src/lib/projects.ts` (new): `projectDeletionBlockReason(id)` — the deletion
+  guard decision extracted so it is testable without a request scope (route
+  handlers can't be driven through `cookies()` in node:test; same reason the
+  gate is tested via `auth-gates.test.ts`).
+- `src/app/projects/page.tsx`: inline per-row edit (name/domain/market inputs +
+  Save/Cancel), a Delete button with a confirm, a per-row error line (surfaces
+  the 409 guard message), all behind the editor/admin gate. New "Actions"
+  column.
+- Tests: extended `projects-api.test.ts` (+3) to cover the guard — blocks a
+  project with placements/orders (message names the counts), allows an empty
+  one, reports a missing project. Suite now **85 tests** (32 integration + 53
+  unit), all green. tsc=0, eslint clean, build OK with `/api/projects/[id]`.
+- Browser-verified: PATCH market→"DE" (200); DELETE on the non-empty project →
+  409 with the linked-data message; DELETE on the empty project → 200, list
+  dropped to "Projects (1)". The only console error was that intentional 409.
+
 ## Iteration 23 — test coverage for the projects API (done)
 
 - The projects feature shipped in iteration 22 had only manual browser

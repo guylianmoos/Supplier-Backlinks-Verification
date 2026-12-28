@@ -8,6 +8,7 @@
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { GET } from "../../src/app/api/projects/route";
+import { projectDeletionBlockReason } from "../../src/lib/projects";
 import { prisma } from "../../src/lib/db";
 
 before(async () => {
@@ -93,6 +94,32 @@ test("GET /api/projects preserves an omitted (null) market", async () => {
 
   assert.equal(alpha.market, null);
   assert.equal(beta.market, "NL");
+});
+
+test("projectDeletionBlockReason blocks a project with linked placements/orders", async () => {
+  const alpha = await prisma.project.findFirst({ where: { name: "Alpha" } });
+  assert.ok(alpha);
+  const { exists, reason } = await projectDeletionBlockReason(alpha!.id);
+  assert.equal(exists, true);
+  assert.ok(reason, "a non-empty project must report a block reason");
+  assert.match(reason!, /2 placement\(s\)/);
+  assert.match(reason!, /1 order\(s\)/);
+});
+
+test("projectDeletionBlockReason allows an empty project", async () => {
+  const beta = await prisma.project.findFirst({ where: { name: "Beta" } });
+  assert.ok(beta);
+  const { exists, reason } = await projectDeletionBlockReason(beta!.id);
+  assert.equal(exists, true);
+  assert.equal(reason, null);
+});
+
+test("projectDeletionBlockReason reports a missing project", async () => {
+  const { exists, reason } = await projectDeletionBlockReason(
+    "00000000-0000-0000-0000-000000000000"
+  );
+  assert.equal(exists, false);
+  assert.equal(reason, "Not found");
 
   await prisma.$disconnect();
 });

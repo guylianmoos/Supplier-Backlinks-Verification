@@ -23,6 +23,16 @@ export default function ProjectsPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  // Inline edit / delete state (editors only).
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDomain, setEditDomain] = useState("");
+  const [editMarket, setEditMarket] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<{ id: string; msg: string } | null>(
+    null
+  );
+
   useEffect(() => {
     let ignore = false;
     fetch("/api/auth/me")
@@ -85,6 +95,75 @@ export default function ProjectsPage() {
       setFormError(String(err));
     } finally {
       setSaving(false);
+    }
+  }
+
+  function startEdit(p: Project) {
+    setRowError(null);
+    setEditingId(p.id);
+    setEditName(p.name);
+    setEditDomain(p.domain);
+    setEditMarket(p.market ?? "");
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setRowError(null);
+  }
+
+  async function saveEdit(id: string) {
+    setRowError(null);
+    if (!editName.trim() || !editDomain.trim()) {
+      setRowError({ id, msg: "Name and domain are required." });
+      return;
+    }
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/projects/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: editName.trim(),
+          domain: editDomain.trim(),
+          market: editMarket.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setRowError({ id, msg: data.error || "Could not save." });
+        return;
+      }
+      setEditingId(null);
+      setRefreshKey((k) => k + 1);
+    } catch (err) {
+      setRowError({ id, msg: String(err) });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function deleteProject(p: Project) {
+    setRowError(null);
+    if (
+      !window.confirm(
+        `Delete project "${p.name}"? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+    setBusyId(p.id);
+    try {
+      const res = await fetch(`/api/projects/${p.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setRowError({ id: p.id, msg: data.error || "Could not delete." });
+        return;
+      }
+      setRefreshKey((k) => k + 1);
+    } catch (err) {
+      setRowError({ id: p.id, msg: String(err) });
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -179,31 +258,115 @@ export default function ProjectsPage() {
                 <th className="px-4 py-3">Market</th>
                 <th className="px-4 py-3 text-right">Placements</th>
                 <th className="px-4 py-3 text-right">Orders</th>
+                {canCreate && <th className="px-4 py-3 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody>
-              {projects.map((p) => (
-                <tr key={p.id} className="border-t border-gray-100">
-                  <td className="px-4 py-2.5 font-medium">{p.name}</td>
-                  <td className="px-4 py-2.5 text-gray-600">{p.domain}</td>
-                  <td className="px-4 py-2.5 text-gray-500">{p.market || "-"}</td>
-                  <td className="px-4 py-2.5 text-right">
-                    {p._count?.placements ? (
-                      <Link
-                        href={`/placements?project=${p.id}`}
-                        className="text-blue-600 hover:underline"
-                      >
-                        {p._count.placements}
-                      </Link>
-                    ) : (
-                      <span className="text-gray-400">0</span>
+              {projects.map((p) => {
+                const isEditing = editingId === p.id;
+                const isBusy = busyId === p.id;
+                const inputCls =
+                  "w-full rounded border border-gray-300 px-2 py-1 text-sm";
+                return (
+                  <tr key={p.id} className="border-t border-gray-100 align-top">
+                    <td className="px-4 py-2.5 font-medium">
+                      {isEditing ? (
+                        <input
+                          aria-label="Edit name"
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          className={inputCls}
+                        />
+                      ) : (
+                        p.name
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 text-gray-600">
+                      {isEditing ? (
+                        <input
+                          aria-label="Edit domain"
+                          value={editDomain}
+                          onChange={(e) => setEditDomain(e.target.value)}
+                          className={inputCls}
+                        />
+                      ) : (
+                        p.domain
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 text-gray-500">
+                      {isEditing ? (
+                        <input
+                          aria-label="Edit market"
+                          value={editMarket}
+                          onChange={(e) => setEditMarket(e.target.value)}
+                          placeholder="(none)"
+                          className={inputCls}
+                        />
+                      ) : (
+                        p.market || "-"
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      {p._count?.placements ? (
+                        <Link
+                          href={`/placements?project=${p.id}`}
+                          className="text-blue-600 hover:underline"
+                        >
+                          {p._count.placements}
+                        </Link>
+                      ) : (
+                        <span className="text-gray-400">0</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 text-right text-gray-600">
+                      {p._count?.orders ?? 0}
+                    </td>
+                    {canCreate && (
+                      <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                        {isEditing ? (
+                          <>
+                            <button
+                              onClick={() => saveEdit(p.id)}
+                              disabled={isBusy}
+                              className="text-green-700 hover:underline disabled:opacity-50 mr-3"
+                            >
+                              {isBusy ? "Saving…" : "Save"}
+                            </button>
+                            <button
+                              onClick={cancelEdit}
+                              disabled={isBusy}
+                              className="text-gray-500 hover:underline disabled:opacity-50"
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => startEdit(p)}
+                              className="text-blue-600 hover:underline mr-3"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => deleteProject(p)}
+                              disabled={isBusy}
+                              className="text-red-600 hover:underline disabled:opacity-50"
+                            >
+                              {isBusy ? "…" : "Delete"}
+                            </button>
+                          </>
+                        )}
+                        {rowError?.id === p.id && (
+                          <p className="text-xs text-red-600 mt-1 text-left max-w-xs ml-auto">
+                            {rowError.msg}
+                          </p>
+                        )}
+                      </td>
                     )}
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-gray-600">
-                    {p._count?.orders ?? 0}
-                  </td>
-                </tr>
-              ))}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
