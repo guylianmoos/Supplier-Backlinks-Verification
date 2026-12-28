@@ -35,6 +35,19 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 21 — continuous-integration workflow (done)
+
+- The repo had a comprehensive suite (53 unit + 26 integration) but nothing ran
+  it automatically. Added `.github/workflows/ci.yml`: on push/PR to `main`,
+  Node 22 + `npm ci` → `prisma generate` → tsc → lint → `next build` →
+  unit tests → integration tests, with in-progress-run cancellation and
+  explicit `DATABASE_URL`/`AUTH_SECRET` so a build never depends on a local env.
+- Validated every step locally in the CI order — all green. Added a CI status
+  badge to the README.
+- Note: `prisma` CLI is only a transitive dep but is pinned in the lockfile, so
+  `npm ci` installs it deterministically; CI calls `npx prisma generate`
+  explicitly rather than relying on a postinstall hook.
+
 ## Iteration 20 — logAudit contract tests (done)
 
 - Closes the last QA residual (audit-write wiring was browser-verified only).

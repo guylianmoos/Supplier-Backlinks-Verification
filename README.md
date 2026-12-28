@@ -1,5 +1,7 @@
 # Supplier Delivery Verification
 
+[![CI](https://github.com/guylianmoos/Supplier-Backlinks-Verification/actions/workflows/ci.yml/badge.svg)](https://github.com/guylianmoos/Supplier-Backlinks-Verification/actions/workflows/ci.yml)
+
 An intelligent Excel import and backlink deduplication engine. The team buys
 backlinks from multiple suppliers who each deliver spreadsheets in wildly
 different formats. This tool ingests any of those formats, deduplicates against
