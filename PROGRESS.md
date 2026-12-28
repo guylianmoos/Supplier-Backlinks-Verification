@@ -35,6 +35,20 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 16 — order fulfilment status (done)
+
+- Closes acceptance criterion 5 in the UI ("orders without placement URLs →
+  awaiting delivery"). The orders API already fetched `_count.assignments` per
+  line; the page never showed it.
+- Orders page: each order header now carries a fulfilment badge — Awaiting
+  delivery / Partial / Delivered — with a `delivered/expected` count; the
+  expanded line table gains a Delivered column (amber when short of expected,
+  green when met). Aggregation sums assignments vs expectedQty across lines.
+- Verified in-browser: 29 orders render a badge; the SEO Cartel aggregate
+  orders correctly read "Awaiting delivery · 0/150" (no source URLs delivered
+  yet), expanded lines show Expected 20 / Delivered 0 in amber. tsc + eslint +
+  build clean; console clean.
+
 ## Iteration 15 — correctness review of the 22 unpushed commits (done)
 
 - Ran a medium code review over `origin/main..HEAD` (the whole unpushed stack).
