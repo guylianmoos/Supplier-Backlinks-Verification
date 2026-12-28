@@ -35,6 +35,18 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 17 — multi-section import test (criterion 4) (done)
+
+- The SEO Cartel multi-section parser (order-date markers, interleaved
+  traffic/backlink/crosslink sections, repeated headers, subtotals) was the
+  most complex, least-tested code. Added `test/integration/multi-section-import.test.ts`.
+- Builds a synthetic multi-section workbook in memory and runs the real
+  classify → parseSections → dedup → confirm. Asserts: traffic rows excluded
+  (`trafficOrdersExcluded >= 1`), zero placements fabricated (no source URLs),
+  aggregate order lines recorded as awaiting-delivery, and that the traffic
+  domain never leaks into an order line while the real backlink targets do.
+- 40 unit + 22 integration tests green. tsc + eslint clean.
+
 ## Iteration 16 — order fulfilment status (done)
 
 - Closes acceptance criterion 5 in the UI ("orders without placement URLs →
