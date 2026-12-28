@@ -269,16 +269,24 @@ Reviewed the 4 iterations critically; findings and disposition:
 - **Product/end-user:** CSV exports cover the full filtered set (not just the
   page); empty/error states present on new pages.
 
-### Residual backlog (not yet done)
+### Residual backlog — ALL CLEARED (iterations 8–20)
 
-- Route-level integration tests (login throttle, role gates, audit writes).
-  **(role gates + authenticate done — iteration 9; login-throttle route tested
-  — iteration 12; audit-write wiring still browser-verified only.)**
-- Audit log pagination/filtering (currently latest 100). **(done — iteration 10)**
-- Empty/error-state + a11y polish pass across all pages.
-- Google "indexed" wording: direct-crawl fallback proves indexability, not
-  actual indexing — consider labelling it distinctly in the UI. **(done —
-  iteration 8)**
+- Route-level integration tests: role gates + authenticate (it. 9),
+  login-throttle route (it. 12), audit writes / logAudit contract (it. 20). ✔
+- Audit log pagination/filtering (it. 10). ✔
+- Accessibility: accessible names on all form controls (it. 11). ✔
+- Google "indexed" wording — labelled honestly when no SerpApi key (it. 8). ✔
+- Verification checkers unit-tested via stubbed fetch (it. 18). ✔
+- Multi-section / dedup paths (new/existing/changed/duplicate/awaiting/traffic/
+  subtotal) covered (it. 17, 19); concurrent-DB test race fixed (it. 19). ✔
+- Correctness review of the whole stack; CSV formula-injection fixed (it. 15). ✔
+
+**State:** all five acceptance criteria implemented and test-covered; 53 unit +
+26 integration tests green; tsc + eslint + build clean. No substantial in-scope
+improvement remains without new requirements or external services (SerpApi /
+Ahrefs keys, or a shared store for multi-instance rate-limiting — both
+out-of-scope / speculative). The only thing blocking shipping is the git-push
+auth (see the blocker note at the top).
 
 ## Iteration 4 — audit log for sensitive mutations (done)
 
