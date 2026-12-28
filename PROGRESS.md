@@ -35,6 +35,18 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 18 — verification-checker unit tests (done)
+
+- The live/Google checkers encode the core verification rules but had zero
+  automated coverage (dismissed earlier as "needs network"). Closed that with a
+  stubbed `globalThis.fetch`.
+- `test/unit/verification-checkers.test.ts` (13 tests): live — 404/410 → failed,
+  403/500 → error (temporary, rechecked not dead), target-link found → passed,
+  missing → failed, no-target → passed, thrown error/abort → error; Google
+  direct-crawl — noindex meta/header → failed, indexable → unknown (never a
+  false passed), unreachable → error.
+- 53 unit + 22 integration tests green. tsc + eslint clean.
+
 ## Iteration 17 — multi-section import test (criterion 4) (done)
 
 - The SEO Cartel multi-section parser (order-date markers, interleaved
