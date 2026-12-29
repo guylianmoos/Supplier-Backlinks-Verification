@@ -35,6 +35,33 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 31 — Ahrefs verification rewritten to API v3 + anchor check (done)
+
+- User directive: the system must verify every backlink via Ahrefs — live?,
+  did we get what we bought?, indexed?, anchor text?. Target domain:
+  `25yearslatersite.com`. First piece: the Ahrefs integration itself.
+- `ahrefs-checker.ts` was on the **dead Ahrefs API v2** (`apiv2.ahrefs.com`),
+  returned only found/not-found, and did NO anchor verification. Rewrote to
+  **API v3** (`api.ahrefs.com/v3/site-explorer/all-backlinks`, Bearer auth,
+  real data shape validated via the Ahrefs connector: url_from, anchor,
+  is_dofollow, first_seen, last_seen, http_code, domain_rating_source).
+  - Queries narrowly (where url_from substring = source domain) so units stay
+    tiny — important: the workspace was already over its monthly unit limit.
+  - Pure, exported, unit-tested logic: `normalizeUrlForMatch`,
+    `normalizeAnchor`, `compareAnchor`, `matchBacklink`, `buildAhrefsResult`.
+  - Decision: matched live row → passed (link is live per Ahrefs); evidence
+    carries anchorExactMatch/anchorContainsExpected/anchorMatch, isDofollow,
+    first/last seen, source DR, http code. Anchor mismatch is surfaced as a
+    delivery-quality signal, not a dead link. No match → failed; API/timeout →
+    error (rechecked, per the temporary-failure rule); no key/target → unknown.
+  - Queue now passes the placement's expected anchor into `checkAhrefs`.
+- Tests: `test/unit/ahrefs-checker.test.ts` (+9, real v3 row shapes). Suite now
+  **98 tests** (65 unit + 33 integration), all green. tsc/lint/build clean.
+- The standalone app still needs `AHREFS_API_KEY` at runtime (the in-session
+  connector is a Claude capability, not the app's).
+- Next: delivery reconciliation (ordered vs delivered: target/anchor/quantity),
+  indexation + anchor surfacing in the UI, and scheduled "always" re-checks.
+
 ## Iteration 30 — compliance page loading + fetch-error states (done)
 
 - Closed the gap flagged in iteration 29: the compliance page had no loading

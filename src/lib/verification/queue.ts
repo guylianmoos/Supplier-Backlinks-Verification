@@ -120,7 +120,11 @@ async function runSingleCheck(
       return checkGoogleIndexDirect(placement.sourceUrl);
 
     case "ahrefs":
-      return checkAhrefs(placement.sourceUrl, placement.targetUrl);
+      return checkAhrefs(
+        placement.sourceUrl,
+        placement.targetUrl,
+        placement.anchor
+      );
 
     default:
       return { status: "unknown", evidence: { reason: `Unknown check type: ${checkType}` } };
