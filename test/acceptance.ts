@@ -1,3 +1,11 @@
+/**
+ * End-to-end acceptance suite against the two real reference workbooks. Run
+ * with `npm test`. NOTE: this uses the Prisma *Client*, which resolves a
+ * relative SQLite `DATABASE_URL` relative to the schema dir (prisma/), so the
+ * npm script must pass `file:./dev.db` (NOT `file:./prisma/dev.db`, which is
+ * what the db:* CLI scripts use — the Prisma CLI resolves relative to CWD).
+ * It wipes the dev DB, so keep it separate from the dev server's data.
+ */
 import { processUpload, confirmImport } from "../src/lib/import/index";
 import { prisma } from "../src/lib/db";
 import * as fs from "fs";

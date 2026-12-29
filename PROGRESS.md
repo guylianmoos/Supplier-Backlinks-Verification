@@ -35,6 +35,25 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 25 — fix broken `npm test` (acceptance suite) (done)
+
+- Ran the headline acceptance suite (the product's reason for existing) and
+  found `npm test` crashed immediately: `Error code 14: Unable to open the
+  database file`. Root cause: the script passed `DATABASE_URL=file:./prisma/dev.db`,
+  but the acceptance test uses the Prisma **Client**, which resolves a relative
+  SQLite URL relative to the schema dir (`prisma/`) → it looked for
+  `prisma/prisma/dev.db`. The `db:*` CLI scripts correctly use the same string
+  because the Prisma **CLI** resolves relative to CWD — the two tools genuinely
+  need different relative paths, which is why only this one was wrong.
+- Fix: `test` script now uses `DATABASE_URL=file:./dev.db`; added a header
+  comment in `test/acceptance.ts` documenting the CLI-vs-Client gotcha so it
+  doesn't regress. Left the `db:*` scripts untouched (they're correct as-is).
+- With the fix, **all acceptance tests pass** against the real workbooks:
+  500 PBN → 512 distinct placements; identical re-upload → 0 new (dedup);
+  SEO Cartel → 58 traffic orders excluded, 15 subtotals excluded, 138 order
+  lines awaiting delivery, 0 fabricated placements, 136 order lines created;
+  historical data preserved. The core engine meets every acceptance criterion.
+
 ## Iteration 24 — complete projects CRUD: guarded edit + delete (done)
 
 - Projects could only be created/listed — a typo in a name/domain was stuck
