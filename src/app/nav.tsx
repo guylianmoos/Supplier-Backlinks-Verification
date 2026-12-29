@@ -30,6 +30,7 @@ export default function Nav() {
     { href: "/upload", label: "Upload" },
     { href: "/placements", label: "Placements" },
     { href: "/orders", label: "Orders" },
+    { href: "/reconciliation", label: "Reconciliation" },
     { href: "/projects", label: "Projects" },
     { href: "/verification", label: "Verification" },
     { href: "/compliance", label: "Compliance" },

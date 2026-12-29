@@ -35,6 +35,31 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 32 — Delivery reconciliation: ordered vs delivered (done)
+
+- User directive (core goal): "we hebben gekregen wat we hebben gekocht" —
+  prove, per order, whether delivered placements match what was ordered.
+- Problem: the import never writes OrderLine↔Placement assignments, so ordered
+  lines and delivered placements are unlinked. Solution: match heuristically on
+  normalized **target domain + anchor**.
+- `src/lib/reconcile.ts` (pure, unit-tested): `reconcileLine`/`reconcileOrder`
+  compute ordered / delivered / live (live OR Ahrefs-found) / missing
+  (shortfall) / wrongAnchor (same target domain, different anchor) per line and
+  rolled up per order. `test/unit/reconcile.test.ts` (6 tests).
+- `GET /api/reconciliation?supplierId=&projectId=` scopes candidate placements
+  to the same supplier (+project) as each order and returns per-order + total
+  rollup. `/reconciliation` page + nav link render it with expandable per-line
+  detail. Orders with 0 lines (traffic-only) show "No lines", not "Fulfilled",
+  and are excluded from the fulfilled count.
+- Finding against live data: all 29 SEO Cartel orders (3386 ordered links) show
+  delivered 0 / missing 3386 — correct, because no placements were ever
+  imported for SEO Cartel (they are genuinely awaiting delivery), and the 512
+  500-PBN placements belong to orders-less imports. The engine is honest about
+  this rather than fabricating matches.
+- Gate green: typecheck, lint, build, 71 unit + 33 integration tests.
+- Next: surface Ahrefs evidence (anchorMatch/first-seen/dofollow) and Google
+  indexation per placement in the UI; scheduled "always" re-verification.
+
 ## Iteration 31 — Ahrefs verification rewritten to API v3 + anchor check (done)
 
 - User directive: the system must verify every backlink via Ahrefs — live?,
