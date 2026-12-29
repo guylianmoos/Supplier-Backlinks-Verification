@@ -35,6 +35,34 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 27 — code review of the accumulated diff + fixes (done)
+
+- Ran a high-effort review over the 35-commit `origin/main..HEAD` diff (the
+  REVIEW phase). The bulk of the code held up; found 5 genuine issues and fixed
+  4 (the 5th is a documented deployment tradeoff):
+  1. **(important) Order-line duplication on modified re-upload.** In
+     `confirmImport`, an order line with neither date nor label created a fresh
+     Order every import, so the dedup guard never matched → duplicate
+     orders/lines on a modified re-upload. Fixed: dedup the line (incl. across a
+     supplier's keyless orders) *before* creating an order; create the order
+     only when the line is new. Added a re-import idempotency integration test.
+  2. **(important) Date-only ISO order dates shifted back a day** in
+     negative-UTC zones — `parseOrderDateValue` re-derived a UTC-parsed date
+     with local getters. Fixed: return `YYYY-MM-DD` as-is (already UTC
+     midnight); keep local→UTC normalization only for other formats.
+  3. **(nit/security) Login limiter trusts X-Forwarded-For** — skipped: a
+     trusted proxy is the intended mitigation, and dropping IP from the
+     per-account key would open an account-lockout DoS. Documented, not changed.
+  4. **(pre-existing) `/api/placements` 500 on non-numeric page/limit** —
+     unguarded parseInt → NaN skip/take. Fixed with clamping (matches the audit
+     route's pattern).
+  5. **(nit/security) `/api/audit` returned 401 for all errors + leaked the raw
+     message.** Fixed: route auth errors via `authErrorResponse`, generic 500
+     otherwise, log detail server-side.
+- Verified: tsc=0, eslint clean, 33 integration + 53 unit = **86 tests** green,
+  and the acceptance suite still passes against the real workbooks (512
+  placements, 29 orders / 119 order lines, stable across re-runs).
+
 ## Iteration 26 — name the project in the placements filter chip (done)
 
 - Reviewed the iteration-22 placements `?project=` filter closely: state/effect

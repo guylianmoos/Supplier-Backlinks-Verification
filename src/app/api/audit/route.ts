@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { requireAuth } from "@/lib/auth";
+import { requireAuth, authErrorResponse } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 
@@ -47,6 +47,14 @@ export async function GET(request: NextRequest) {
       entities: entityGroups.map((g) => g.entity),
     });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 401 });
+    // Map auth failures to 401/403; anything else is a server error (don't
+    // echo the raw message to the client — log it server-side instead).
+    const authErr = authErrorResponse(e);
+    if (authErr) return authErr;
+    console.error("Audit fetch error:", e);
+    return NextResponse.json(
+      { error: "Failed to fetch audit log" },
+      { status: 500 }
+    );
   }
 }

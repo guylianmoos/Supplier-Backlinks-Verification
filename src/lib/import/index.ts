@@ -286,45 +286,56 @@ export async function confirmImport(
             : null;
           const externalRef = parsed.orderLabel || null;
 
+          const hasKey = Boolean(orderDateVal || externalRef);
+          const lineIdentity = {
+            targetUrl: parsed.targetUrl,
+            anchor: parsed.anchor || null,
+            linkType: parsed.linkType || null,
+          };
+
           let order = null;
-          if (orderDateVal || externalRef) {
+          if (hasKey) {
             order = await tx.order.findFirst({
               where: { supplierId, orderDate: orderDateVal, externalRef },
             });
           }
 
-          if (!order) {
-            order = await tx.order.create({
-              data: {
-                supplierId,
-                projectId: projectId || null,
-                orderDate: orderDateVal,
-                externalRef,
+          // Order lines have no source URL (the dedup key), so guard against
+          // re-creating the same line when a modified file (new hash) re-lists
+          // it. Identity = (target, anchor, link type) within the owning order.
+          // Crucially, dedup BEFORE creating an order: a keyless line (no date
+          // and no label) must not spawn a fresh order on every re-import, so
+          // match an identical line under any keyless order of this supplier.
+          let existingLine = null;
+          if (order) {
+            existingLine = await tx.orderLine.findFirst({
+              where: { orderId: order.id, ...lineIdentity },
+            });
+          } else if (!hasKey) {
+            existingLine = await tx.orderLine.findFirst({
+              where: {
+                ...lineIdentity,
+                order: { supplierId, orderDate: null, externalRef: null },
               },
             });
           }
 
-          // Order lines have no source URL (the dedup key), so guard against
-          // re-creating the same line when a modified file (new hash) re-lists
-          // it. Identity = (order, target, anchor, link type); append-safe —
-          // existing lines are left untouched, never overwritten.
-          const existingLine = await tx.orderLine.findFirst({
-            where: {
-              orderId: order.id,
-              targetUrl: parsed.targetUrl,
-              anchor: parsed.anchor || null,
-              linkType: parsed.linkType || null,
-            },
-          });
-
           if (!existingLine) {
+            if (!order) {
+              order = await tx.order.create({
+                data: {
+                  supplierId,
+                  projectId: projectId || null,
+                  orderDate: orderDateVal,
+                  externalRef,
+                },
+              });
+            }
             await tx.orderLine.create({
               data: {
                 orderId: order.id,
-                targetUrl: parsed.targetUrl,
-                anchor: parsed.anchor || null,
+                ...lineIdentity,
                 expectedQty: parsed.quantity || 1,
-                linkType: parsed.linkType || null,
                 supplierStatus: parsed.status || null,
               },
             });

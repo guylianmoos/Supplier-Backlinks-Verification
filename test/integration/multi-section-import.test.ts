@@ -99,3 +99,37 @@ test("the import creates order lines but zero placements in the DB", async () =>
   });
   assert.ok(blogLine, "expected the blog order line to exist");
 });
+
+test("re-importing the same order file does not duplicate orders or lines", async () => {
+  // Modified re-upload (new batch) of an equivalent file must be idempotent for
+  // order lines, which have no source-URL dedup key. Regression guard for the
+  // order-line dedup in confirmImport (identity = target+anchor+linkType within
+  // the owning order; a keyless line must not spawn a fresh order each import).
+  const ordersBefore = await prisma.order.count();
+  const linesBefore = await prisma.orderLine.count();
+
+  const preview = await processUpload(
+    multiSectionWorkbook(),
+    "cartel-again.xlsx",
+    supplierId
+  );
+  const result = await confirmImport(preview.batchId, supplierId);
+
+  assert.equal(
+    result.orderLinesCreated,
+    0,
+    "a re-import of the same lines must create zero new order lines"
+  );
+  assert.equal(
+    await prisma.order.count(),
+    ordersBefore,
+    "no duplicate orders on re-import"
+  );
+  assert.equal(
+    await prisma.orderLine.count(),
+    linesBefore,
+    "no duplicate order lines on re-import"
+  );
+
+  await prisma.$disconnect();
+});

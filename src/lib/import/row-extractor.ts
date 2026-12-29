@@ -299,10 +299,15 @@ function parseOrderDateValue(val: unknown): string | undefined {
     return undefined;
   }
 
-  // Otherwise parse as a date string, normalized to UTC midnight so the
-  // stored date doesn't drift by the local timezone offset.
+  // A date-only ISO string ("YYYY-MM-DD") is already parsed as UTC midnight by
+  // the Date constructor — return it as-is. Re-deriving via local getters would
+  // shift it back a day in negative-offset timezones.
+  const isoDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(str);
   const parsed = new Date(str);
   if (!isNaN(parsed.getTime())) {
+    if (isoDateOnly) return parsed.toISOString();
+    // Other formats (e.g. "1/15/2024") are parsed in local time; normalize to
+    // that same calendar day at UTC midnight so the stored date doesn't drift.
     return new Date(
       Date.UTC(parsed.getFullYear(), parsed.getMonth(), parsed.getDate())
     ).toISOString();
