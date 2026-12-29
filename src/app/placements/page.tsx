@@ -42,6 +42,7 @@ export default function PlacementsPage() {
   const [filterStatus, setFilterStatus] = useState("");
   const [filterSupplier, setFilterSupplier] = useState("");
   const [filterProject, setFilterProject] = useState("");
+  const [projectName, setProjectName] = useState<string | null>(null);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
@@ -75,6 +76,25 @@ export default function PlacementsPage() {
     if (supplier) setFilterSupplier(supplier);
     if (project) setFilterProject(project);
   }, []);
+
+  // Resolve the filtered project's display name so the chip can name it (an
+  // opaque "Project filter" is hard to act on). Only fetches while a project
+  // filter is active; the setState lives in the async .then callback, so it
+  // does not trip react-hooks/set-state-in-effect.
+  useEffect(() => {
+    if (!filterProject) return;
+    let ignore = false;
+    fetch("/api/projects")
+      .then((r) => r.json())
+      .then((list: { id: string; name: string }[]) => {
+        if (ignore || !Array.isArray(list)) return;
+        setProjectName(list.find((p) => p.id === filterProject)?.name ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
+  }, [filterProject]);
 
   // Supplier list for the filter dropdown (once).
   useEffect(() => {
@@ -237,11 +257,14 @@ export default function PlacementsPage() {
         <div className="flex gap-2 items-center flex-wrap">
           {filterProject && (
             <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs bg-indigo-50 text-indigo-700 border border-indigo-200">
-              Project filter
+              <span className="max-w-[180px] truncate">
+                Project: {projectName || "…"}
+              </span>
               <button
                 onClick={() => {
                   setLoading(true);
                   setFilterProject("");
+                  setProjectName(null);
                   setPage(1);
                 }}
                 aria-label="Clear project filter"

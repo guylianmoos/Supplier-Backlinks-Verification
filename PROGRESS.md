@@ -35,6 +35,25 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 26 — name the project in the placements filter chip (done)
+
+- Reviewed the iteration-22 placements `?project=` filter closely: state/effect
+  wiring, page-reset on every filter change, and dedup are all correct — no
+  correctness bug. Found one real usability weakness: the filter chip read a
+  flat "Project filter" with no indication of *which* project (the page never
+  fetched the name), so an active filter was hard to identify.
+- Fix (`src/app/placements/page.tsx`): resolve the filtered project's name via
+  a small `/api/projects` lookup (runs only while a project filter is active;
+  setState stays in the async callback so it doesn't trip
+  `react-hooks/set-state-in-effect`) and render it as "Project: <name> ×";
+  clear `projectName` on dismiss. Left URL handling as-is for consistency with
+  the other deep-linked filters (status/supplier also read the URL once and
+  never write it back).
+- tsc=0, eslint clean, build OK. Browser-verified: deep-linking
+  `?project=<id>` shows "Project: Chip Test Project ×", the clear button
+  removes the chip, console clean. (Throwaway test project deleted afterwards
+  via the new DELETE endpoint.)
+
 ## Iteration 25 — fix broken `npm test` (acceptance suite) (done)
 
 - Ran the headline acceptance suite (the product's reason for existing) and
