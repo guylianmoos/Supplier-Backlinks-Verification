@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
-
-const getSecret = () =>
-  new TextEncoder().encode(process.env.AUTH_SECRET || "dev-secret");
+import { getAuthSecret } from "./lib/secret";
 
 async function isValidToken(token: string | undefined): Promise<boolean> {
   if (!token) return false;
   try {
-    await jwtVerify(token, getSecret());
+    await jwtVerify(token, getAuthSecret());
     return true;
   } catch {
     return false;

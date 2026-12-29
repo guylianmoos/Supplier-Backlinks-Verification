@@ -35,6 +35,23 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 28 — fail closed on a missing AUTH_SECRET (security) (done)
+
+- Security Specialist pass: both `auth.ts` and `proxy.ts` fell back to a
+  hardcoded `"dev-secret"` when `AUTH_SECRET` was unset. Tokens are HS256, so
+  in production a forgotten env var meant anyone could forge a valid admin JWT
+  — full compromise, failing silently. High-severity production-readiness gap.
+- Fix: new `src/lib/secret.ts` `getAuthSecret()` — returns the configured
+  secret; in production with none set it THROWS (fail closed, app refuses to
+  authenticate); in dev/test it uses a clearly-labelled default and warns once.
+  Called per request (not at module load) so `next build` without the env var
+  still succeeds and the loud failure lands at runtime where it's actionable.
+  `auth.ts` and `proxy.ts` now both use it (removing the duplicated helper).
+- Tests: `test/unit/secret.test.ts` (+3) — configured value is used,
+  production+unset throws, dev+unset falls back. Suite now **89 tests** (56
+  unit + 33 integration), all green. tsc=0, eslint clean, prod build compiles,
+  and dev login still works (verified in-browser, admin session).
+
 ## Iteration 27 — code review of the accumulated diff + fixes (done)
 
 - Ran a high-effort review over the 35-commit `origin/main..HEAD` diff (the

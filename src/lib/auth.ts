@@ -2,10 +2,10 @@ import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { NextResponse } from "next/server";
 import { prisma } from "./db";
+import { getAuthSecret } from "./secret";
 import type { ReadonlyRequestCookies } from "next/dist/server/web/spec-extension/adapters/request-cookies";
 
-const getSecret = () =>
-  new TextEncoder().encode(process.env.AUTH_SECRET || "dev-secret");
+const getSecret = getAuthSecret;
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 10);
