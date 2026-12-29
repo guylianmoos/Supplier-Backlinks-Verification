@@ -10,6 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
     "verify": "node --env-file-if-exists=.env --import tsx scripts/verify.ts",
     "test:unit": "node --import tsx --test test/unit/*.test.ts",
     "test:integration": "DATABASE_URL=file:./test.db prisma db push --skip-generate --accept-data-loss && DATABASE_URL=file:./test.db node --import tsx --test --test-concurrency=1 test/integration/*.test.ts",

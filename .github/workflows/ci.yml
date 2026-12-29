@@ -34,8 +34,11 @@ jobs:
       - name: Generate Prisma client
         run: npx prisma generate
 
+      # `typecheck` runs `next typegen` first: Next 16 generates route/layout
+      # type helpers (e.g. LayoutProps) into .next/types that tsc needs and
+      # that don't exist on a clean checkout. Same script devs run locally.
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: npm run typecheck
 
       - name: Lint
         run: npm run lint
