@@ -35,6 +35,20 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 30 — compliance page loading + fetch-error states (done)
+
+- Closed the gap flagged in iteration 29: the compliance page had no loading
+  indicator (empty-state flashed during load) and silently swallowed fetch
+  errors (`if (res.ok)` / early-return), so a failed load looked like "no
+  placements". Refactored to a single data path: one effect fetches (keyed on
+  filter/page/refreshKey), mutations (scan/review) reload by bumping
+  refreshKey, removing the duplicate `loadData` fetcher. Added `loading` and
+  `error` state: a "Loading…" panel while fetching, and a `role="alert"` error
+  banner (table hidden) on failure.
+- Verified in-browser: page loads (tabs with live counts, table), and an
+  injected 500 shows the error alert with the table hidden. tsc=0, eslint
+  clean, build OK, 89 tests green, console clean.
+
 ## Iteration 29 — accessibility + empty/error-state polish (done)
 
 - End-user / UX pass addressing the last open backlog item. App-wide a11y
@@ -57,8 +71,8 @@ is committed locally and ready to push.
   through the backgrounded preview window — `:focus` needs system window focus
   — but the rule/specificity are correct.) tsc=0, eslint clean, build OK, 89
   tests green.
-- Minor noted gap (not blocking): the compliance page lacks an explicit
-  loading/fetch-error UI (it has an empty state). Candidate for a later pass.
+- Minor noted gap (addressed in iteration 30): the compliance page lacked an
+  explicit loading/fetch-error UI.
 
 ## Iteration 28 — fail closed on a missing AUTH_SECRET (security) (done)
 

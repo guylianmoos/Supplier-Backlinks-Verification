@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { csvCell } from "@/lib/csv";
 
 type Placement = {
@@ -33,36 +33,44 @@ export default function CompliancePage() {
   const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const loadData = useCallback(async () => {
-    const res = await fetch(
-      `/api/compliance?status=${filter}&page=${page}&limit=25`
-    );
-    if (res.ok) {
-      const data = await res.json();
-      setPlacements(data.placements);
-      setCounts(data.counts);
-      setTotalPages(data.totalPages);
-    }
-  }, [filter, page]);
-
+  // Single data path: the effect is the only fetcher; mutations (scan/review)
+  // trigger a reload by bumping refreshKey. setState lives in the async
+  // callback, so it doesn't trip react-hooks/set-state-in-effect.
   useEffect(() => {
     let ignore = false;
     (async () => {
-      const res = await fetch(
-        `/api/compliance?status=${filter}&page=${page}&limit=25`
-      );
-      if (!res.ok || ignore) return;
-      const data = await res.json();
-      if (ignore) return;
-      setPlacements(data.placements);
-      setCounts(data.counts);
-      setTotalPages(data.totalPages);
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await fetch(
+          `/api/compliance?status=${filter}&page=${page}&limit=25`
+        );
+        if (ignore) return;
+        if (!res.ok) {
+          setError("Could not load compliance data. Please try again.");
+          return;
+        }
+        const data = await res.json();
+        if (ignore) return;
+        setPlacements(data.placements);
+        setCounts(data.counts);
+        setTotalPages(data.totalPages);
+      } catch {
+        if (!ignore) setError("Could not load compliance data. Please try again.");
+      } finally {
+        if (!ignore) setLoading(false);
+      }
     })();
     return () => {
       ignore = true;
     };
-  }, [filter, page]);
+  }, [filter, page, refreshKey]);
+
+  const reload = () => setRefreshKey((k) => k + 1);
 
   async function handleScan() {
     setScanning(true);
@@ -75,7 +83,7 @@ export default function CompliancePage() {
       if (res.ok) {
         const data = await res.json();
         alert(`Scanned ${data.scanned} placements, flagged ${data.flagged}`);
-        loadData();
+        reload();
       }
     } finally {
       setScanning(false);
@@ -88,7 +96,7 @@ export default function CompliancePage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "review", placementId, status }),
     });
-    loadData();
+    reload();
   }
 
   async function exportCsv() {
@@ -187,6 +195,20 @@ export default function CompliancePage() {
         ))}
       </div>
 
+      {error && (
+        <div
+          role="alert"
+          className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="rounded-xl border border-gray-200 bg-white shadow-sm p-16 text-center text-sm text-gray-500">
+          Loading…
+        </div>
+      ) : error ? null : (
       <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 border-b border-gray-200">
@@ -269,8 +291,9 @@ export default function CompliancePage() {
           </p>
         )}
       </div>
+      )}
 
-      {totalPages > 1 && (
+      {!loading && !error && totalPages > 1 && (
         <div className="flex justify-center gap-2 mt-4">
           <button
             disabled={page <= 1}
