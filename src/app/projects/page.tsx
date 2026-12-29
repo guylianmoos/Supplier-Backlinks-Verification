@@ -168,7 +168,11 @@ export default function ProjectsPage() {
   }
 
   if (error) {
-    return <div className="text-red-600">Could not load projects: {error}</div>;
+    return (
+      <div role="alert" className="text-red-600">
+        Could not load projects: {error}
+      </div>
+    );
   }
   if (!projects) {
     return (

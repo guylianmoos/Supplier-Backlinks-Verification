@@ -51,6 +51,7 @@ export default function Nav() {
             <Link
               key={link.href}
               href={link.href}
+              aria-current={pathname === link.href ? "page" : undefined}
               className={
                 pathname === link.href
                   ? "text-blue-600 font-medium"

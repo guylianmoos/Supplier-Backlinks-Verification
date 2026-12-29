@@ -22,5 +22,33 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  /* Use the Geist font loaded in layout.tsx; Arial is only the fallback. */
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+/* Visible keyboard-focus indicator for every interactive element (WCAG 2.4.7).
+   :focus-visible only triggers for keyboard/AT navigation, so mouse clicks
+   don't get a ring. Components with their own focus styles still win. */
+:focus-visible {
+  outline: 2px solid #2563eb; /* blue-600 */
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Skip link: off-screen until focused, then pinned top-left over the nav. */
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 50;
+  transform: translateY(-150%);
+  transition: transform 0.15s ease;
+  background: #2563eb;
+  color: #fff;
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+}
+.skip-link:focus {
+  transform: translateY(0);
 }

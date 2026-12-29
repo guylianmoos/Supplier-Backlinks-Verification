@@ -55,7 +55,10 @@ export default function LoginPage() {
           <h2 className="text-lg font-semibold text-gray-900 mb-5">Log in</h2>
 
           {error && (
-            <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div
+              role="alert"
+              className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
+            >
               {error}
             </div>
           )}

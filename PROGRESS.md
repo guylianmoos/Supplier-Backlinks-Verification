@@ -12,7 +12,7 @@ Supplier Delivery Verification app. Newest iteration on top.
 - [x] Login rate limiting (brute-force hardening)
 - [x] `/api/placements/[id]/verify` surfaced in the UI (iteration 2 re-verify)
 - [x] Audit log for sensitive mutations (Phase 4 of the original plan)
-- [ ] Empty/error states and accessibility polish
+- [x] Empty/error states and accessibility polish (iteration 29)
 
 ## Decisions & assumptions
 
@@ -34,6 +34,31 @@ one non-interactively (`could not read Username`). **Commits are landing on
 local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
+
+## Iteration 29 — accessibility + empty/error-state polish (done)
+
+- End-user / UX pass addressing the last open backlog item. App-wide a11y
+  fixes (benefit every page at once):
+  - **Global `:focus-visible` outline** in globals.css — a visible keyboard
+    focus ring for every interactive element (WCAG 2.4.7); nav links and many
+    buttons previously had none. `:focus-visible` so mouse clicks don't show it.
+  - **Skip-to-content link** in layout.tsx (`.skip-link` → `#main`, off-screen
+    until focused) + `id="main"` on the main landmark (WCAG 2.4.1 bypass).
+  - **`aria-current="page"`** on the active nav link so AT announces the
+    current page (colour alone no longer the only signal).
+  - **`role="alert"`** on the login error (and the projects load-error) so
+    failures are announced to screen readers.
+  - **Font fix**: `body` hardcoded `font-family: Arial`, defeating the Geist
+    font loaded in layout.tsx; now uses `var(--font-geist-sans)` (verified the
+    computed body font is now Geist).
+- Verified in-browser: skip link present with correct `#main` target, active
+  nav carries `aria-current="page"`, focus-visible + skip-link:focus rules
+  compiled, console clean. (The skip link's reveal-on-focus can't be exercised
+  through the backgrounded preview window — `:focus` needs system window focus
+  — but the rule/specificity are correct.) tsc=0, eslint clean, build OK, 89
+  tests green.
+- Minor noted gap (not blocking): the compliance page lacks an explicit
+  loading/fetch-error UI (it has an empty state). Candidate for a later pass.
 
 ## Iteration 28 — fail closed on a missing AUTH_SECRET (security) (done)
 
