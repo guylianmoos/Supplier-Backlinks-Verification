@@ -35,8 +35,19 @@ interface Stats {
   serpApiConfigured?: boolean;
 }
 
+interface ReconTotals {
+  orders: number;
+  ordered: number;
+  delivered: number;
+  live: number;
+  missing: number;
+  wrongAnchor: number;
+  fulfilledOrders: number;
+}
+
 export default function Dashboard() {
   const [stats, setStats] = useState<Stats | null>(null);
+  const [recon, setRecon] = useState<ReconTotals | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,6 +55,21 @@ export default function Dashboard() {
       .then((r) => r.json())
       .then((d) => (d.error ? setError(d.error) : setStats(d)))
       .catch((e) => setError(String(e)));
+  }, []);
+
+  // Delivery fulfilment ("did we get what we bought?") rollup. Independent of
+  // the stats fetch so a slow reconciliation never blocks the main dashboard.
+  useEffect(() => {
+    let ignore = false;
+    fetch("/api/reconciliation")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!ignore && d?.totals) setRecon(d.totals as ReconTotals);
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
   }, []);
 
   if (error) {
@@ -89,6 +115,78 @@ export default function Dashboard() {
             <StatCard label="Suppliers" value={stats.totals.suppliers} />
             <StatCard label="Projects" value={stats.totals.projects} />
           </div>
+
+          {recon && recon.ordered > 0 && (
+            <div className="mb-8">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-semibold">
+                  Delivery fulfilment{" "}
+                  <span className="text-gray-400 text-sm font-normal">
+                    (ordered vs delivered)
+                  </span>
+                </h2>
+                <Link
+                  href="/reconciliation"
+                  className="text-sm text-blue-600 hover:underline"
+                >
+                  View reconciliation →
+                </Link>
+              </div>
+              <div className="bg-white rounded-lg border border-gray-200 p-4">
+                <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
+                  <MiniStat label="Ordered" value={recon.ordered} />
+                  <MiniStat label="Delivered" value={recon.delivered} />
+                  <MiniStat
+                    label="Live"
+                    value={recon.live}
+                    text="text-green-700"
+                  />
+                  <MiniStat
+                    label="Wrong anchor"
+                    value={recon.wrongAnchor}
+                    text={recon.wrongAnchor ? "text-amber-600" : "text-gray-900"}
+                  />
+                  <MiniStat
+                    label="Missing"
+                    value={recon.missing}
+                    text={recon.missing ? "text-red-600" : "text-green-700"}
+                  />
+                  <MiniStat
+                    label="Fulfilled orders"
+                    value={`${recon.fulfilledOrders}/${recon.orders}`}
+                  />
+                </div>
+                {recon.ordered > 0 && (
+                  <div className="mt-4">
+                    <div className="flex h-2 rounded-full overflow-hidden bg-gray-100">
+                      <div
+                        className="bg-green-500"
+                        style={{
+                          width: `${Math.min(100, (recon.live / recon.ordered) * 100)}%`,
+                        }}
+                        title={`Live: ${recon.live}`}
+                      />
+                      <div
+                        className="bg-red-400"
+                        style={{
+                          width: `${Math.min(100, (recon.missing / recon.ordered) * 100)}%`,
+                        }}
+                        title={`Missing: ${recon.missing}`}
+                      />
+                    </div>
+                    <p className="mt-2 text-xs text-gray-500">
+                      {Math.round((recon.live / recon.ordered) * 100)}% of ordered
+                      links are confirmed live
+                      {recon.missing > 0
+                        ? `; ${recon.missing.toLocaleString()} still owed`
+                        : ""}
+                      .
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           <h2 className="text-lg font-semibold mb-4">Verification status</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
@@ -233,6 +331,27 @@ function StatCard({ label, value }: { label: string; value: number }) {
     <div className="bg-white rounded-lg border border-gray-200 p-4">
       <div className="text-xs text-gray-500 mb-1">{label}</div>
       <div className="text-2xl font-bold text-gray-900">{value.toLocaleString()}</div>
+    </div>
+  );
+}
+
+function MiniStat({
+  label,
+  value,
+  text = "text-gray-900",
+}: {
+  label: string;
+  value: number | string;
+  text?: string;
+}) {
+  return (
+    <div>
+      <div className={`text-xl font-bold ${text}`}>
+        {typeof value === "number" ? value.toLocaleString() : value}
+      </div>
+      <div className="text-xs text-gray-500 uppercase tracking-wide mt-0.5">
+        {label}
+      </div>
     </div>
   );
 }

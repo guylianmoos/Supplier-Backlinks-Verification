@@ -35,6 +35,25 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 35 — Delivery fulfilment summary on the dashboard (done)
+
+- Gap: the dashboard surfaced verification health well but not the core
+  business question the reconciliation engine answers — "did we get what we
+  bought?". That data lived only on /reconciliation.
+- Added a **Delivery fulfilment** panel to the dashboard (`src/app/page.tsx`):
+  ordered / delivered / live / wrong-anchor / missing / fulfilled-orders
+  (X/N), a live-vs-missing progress bar, a one-line "% of ordered links
+  confirmed live; N still owed" summary, and a link to /reconciliation.
+  Fetches `/api/reconciliation` independently of `/api/stats` so a slow
+  rollup never blocks the main dashboard; hidden when nothing was ordered.
+- Also bumped CI actions to v5 (prior step) — no deprecation annotations left.
+- Verified in-browser: panel shows 3,386 ordered / 0 live / 3,386 missing /
+  0 of 29 orders fulfilled (honest — SEO Cartel orders are awaiting delivery),
+  no console errors.
+- Gate green: typecheck, lint, build, 74 unit + 33 integration tests.
+- Next: supplier/project filters on /reconciliation (API already supports
+  them); wire owner secrets to light up live data.
+
 ## Iteration 34 — Scheduled "always-on" re-verification (done)
 
 - User directive: the system must *always* keep checking every backlink, not
