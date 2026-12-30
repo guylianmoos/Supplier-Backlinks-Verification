@@ -54,14 +54,49 @@ function StatCard({ label, value, tone }: { label: string; value: number; tone?:
   );
 }
 
+interface NamedRow {
+  id: string;
+  name: string;
+}
+
 export default function ReconciliationPage() {
   const [data, setData] = useState<ReconData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [suppliers, setSuppliers] = useState<NamedRow[]>([]);
+  const [projects, setProjects] = useState<NamedRow[]>([]);
+  const [filterSupplier, setFilterSupplier] = useState("");
+  const [filterProject, setFilterProject] = useState("");
 
+  // Supplier + project lists for the filter dropdowns (once).
   useEffect(() => {
     let ignore = false;
-    fetch("/api/reconciliation")
+    Promise.all([
+      fetch("/api/suppliers").then((r) => (r.ok ? r.json() : [])),
+      fetch("/api/projects").then((r) => (r.ok ? r.json() : [])),
+    ])
+      .then(([s, p]) => {
+        if (ignore) return;
+        if (Array.isArray(s)) setSuppliers(s);
+        if (Array.isArray(p)) setProjects(p);
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  // Reconciliation data, re-fetched whenever a filter changes. The loading
+  // flag is raised in the change handlers (not here) to avoid a synchronous
+  // setState in the effect body.
+  useEffect(() => {
+    let ignore = false;
+    const params = new URLSearchParams();
+    if (filterSupplier) params.set("supplierId", filterSupplier);
+    if (filterProject) params.set("projectId", filterProject);
+    const qs = params.toString();
+    fetch(`/api/reconciliation${qs ? `?${qs}` : ""}`)
       .then((r) => r.json())
       .then((d) => {
         if (ignore) return;
@@ -72,93 +107,151 @@ export default function ReconciliationPage() {
           setError(d?.error || "Failed to load reconciliation");
         }
       })
-      .catch((e) => !ignore && setError(String(e)));
+      .catch((e) => !ignore && setError(String(e)))
+      .finally(() => !ignore && setLoading(false));
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [filterSupplier, filterProject]);
 
-  if (error) {
-    return (
-      <div role="alert" className="text-red-600">
-        Could not load reconciliation: {error}
-      </div>
-    );
-  }
-  if (!data) {
-    return (
-      <div className="flex items-center justify-center h-64 text-gray-500">
-        Loading…
-      </div>
-    );
-  }
+  const orders = data?.orders ?? [];
+  const totals = data?.totals;
+  const filtered = Boolean(filterSupplier || filterProject);
 
-  const { orders, totals } = data;
+  const selectCls =
+    "px-2 py-1.5 rounded-lg text-xs border border-gray-300 bg-white";
 
   return (
     <div>
       <h1 className="text-2xl font-bold mb-1">Delivery reconciliation</h1>
-      <p className="text-sm text-gray-500 mb-6">
+      <p className="text-sm text-gray-500 mb-4">
         Did we get what we bought? Ordered links matched to delivered placements
         by target domain + anchor, counting what is confirmed live.
       </p>
 
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-3 mb-8">
-        <StatCard label="Ordered" value={totals.ordered} />
-        <StatCard label="Delivered" value={totals.delivered} />
-        <StatCard label="Live" value={totals.live} tone="text-green-700" />
-        <StatCard
-          label="Wrong anchor"
-          value={totals.wrongAnchor}
-          tone={totals.wrongAnchor ? "text-amber-600" : undefined}
-        />
-        <StatCard
-          label="Missing"
-          value={totals.missing}
-          tone={totals.missing ? "text-red-600" : "text-green-700"}
-        />
-        <StatCard
-          label="Fulfilled orders"
-          value={totals.fulfilledOrders}
-          tone="text-gray-900"
-        />
+      <div className="flex flex-wrap items-center gap-2 mb-6">
+        {suppliers.length > 1 && (
+          <select
+            aria-label="Filter by supplier"
+            value={filterSupplier}
+            onChange={(e) => {
+              setLoading(true);
+              setFilterSupplier(e.target.value);
+            }}
+            className={selectCls}
+          >
+            <option value="">All suppliers</option>
+            {suppliers.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        )}
+        {projects.length > 0 && (
+          <select
+            aria-label="Filter by project"
+            value={filterProject}
+            onChange={(e) => {
+              setLoading(true);
+              setFilterProject(e.target.value);
+            }}
+            className={selectCls}
+          >
+            <option value="">All projects</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        )}
+        {filtered && (
+          <button
+            onClick={() => {
+              setLoading(true);
+              setFilterSupplier("");
+              setFilterProject("");
+            }}
+            className="px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-300 bg-white hover:bg-gray-50"
+          >
+            Clear filters
+          </button>
+        )}
       </div>
 
-      {orders.length === 0 ? (
-        <div className="text-center py-16 text-gray-500">No orders to reconcile yet.</div>
-      ) : (
-        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50 text-left text-gray-500 text-xs uppercase">
-                <th className="px-4 py-3">Order</th>
-                <th className="px-4 py-3">Supplier</th>
-                <th className="px-4 py-3">Project</th>
-                <th className="px-4 py-3 text-right">Ordered</th>
-                <th className="px-4 py-3 text-right">Delivered</th>
-                <th className="px-4 py-3 text-right">Live</th>
-                <th className="px-4 py-3 text-right">Wrong anchor</th>
-                <th className="px-4 py-3 text-right">Missing</th>
-                <th className="px-4 py-3">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((o) => {
-                const isOpen = expanded === o.orderId;
-                return (
-                  <OrderRows
-                    key={o.orderId}
-                    order={o}
-                    isOpen={isOpen}
-                    onToggle={() =>
-                      setExpanded(isOpen ? null : o.orderId)
-                    }
-                  />
-                );
-              })}
-            </tbody>
-          </table>
+      {error ? (
+        <div role="alert" className="text-red-600">
+          Could not load reconciliation: {error}
         </div>
+      ) : loading && !data ? (
+        <div className="flex items-center justify-center h-64 text-gray-500">
+          Loading…
+        </div>
+      ) : (
+        <>
+          {totals && (
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-3 mb-8">
+              <StatCard label="Ordered" value={totals.ordered} />
+              <StatCard label="Delivered" value={totals.delivered} />
+              <StatCard label="Live" value={totals.live} tone="text-green-700" />
+              <StatCard
+                label="Wrong anchor"
+                value={totals.wrongAnchor}
+                tone={totals.wrongAnchor ? "text-amber-600" : undefined}
+              />
+              <StatCard
+                label="Missing"
+                value={totals.missing}
+                tone={totals.missing ? "text-red-600" : "text-green-700"}
+              />
+              <StatCard
+                label="Fulfilled orders"
+                value={totals.fulfilledOrders}
+                tone="text-gray-900"
+              />
+            </div>
+          )}
+
+          {orders.length === 0 ? (
+            <div className="text-center py-16 text-gray-500">
+              {filtered
+                ? "No orders match these filters."
+                : "No orders to reconcile yet."}
+            </div>
+          ) : (
+            <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-gray-50 text-left text-gray-500 text-xs uppercase">
+                    <th className="px-4 py-3">Order</th>
+                    <th className="px-4 py-3">Supplier</th>
+                    <th className="px-4 py-3">Project</th>
+                    <th className="px-4 py-3 text-right">Ordered</th>
+                    <th className="px-4 py-3 text-right">Delivered</th>
+                    <th className="px-4 py-3 text-right">Live</th>
+                    <th className="px-4 py-3 text-right">Wrong anchor</th>
+                    <th className="px-4 py-3 text-right">Missing</th>
+                    <th className="px-4 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orders.map((o) => {
+                    const isOpen = expanded === o.orderId;
+                    return (
+                      <OrderRows
+                        key={o.orderId}
+                        order={o}
+                        isOpen={isOpen}
+                        onToggle={() => setExpanded(isOpen ? null : o.orderId)}
+                      />
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

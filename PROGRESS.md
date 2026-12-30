@@ -35,6 +35,21 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 36 — Supplier/project filters on the reconciliation page (done)
+
+- The /api/reconciliation route already accepted `supplierId`/`projectId` but
+  the page never exposed them, so you couldn't isolate one supplier's shortfall.
+- Added supplier + project `<select>` filters (supplier shown when >1 exists,
+  project when any exist) plus a "Clear filters" button to
+  `src/app/reconciliation/page.tsx`. The data effect re-fetches on filter
+  change; the loading flag is raised in the change handlers (not the effect) to
+  satisfy `react-hooks/set-state-in-effect`. Empty-state message distinguishes
+  "no match for these filters" from "nothing to reconcile yet".
+- Verified in-browser: SEO Cartel → 3,386 ordered / 3,386 missing across its 29
+  orders; 500 PBN Supplier → "No orders match these filters" (placements but no
+  orders); no console errors.
+- Gate green: typecheck, lint, build, 74 unit + 33 integration tests.
+
 ## Iteration 35 — Delivery fulfilment summary on the dashboard (done)
 
 - Gap: the dashboard surfaced verification health well but not the core
