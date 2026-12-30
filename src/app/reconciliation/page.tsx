@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { csvCell } from "@/lib/csv";
+import { summarizeBySupplier } from "@/lib/reconcile";
 
 interface LineRec {
   orderLineId: string;
@@ -176,6 +177,11 @@ export default function ReconciliationPage() {
 
   const lineCount = orders.reduce((n, o) => n + o.lines.length, 0);
 
+  // Per-supplier accountability rollup ("who owes us what"). Only meaningful
+  // in the all-suppliers view with more than one supplier present.
+  const supplierSummary = summarizeBySupplier(orders);
+  const showSupplierSummary = !filterSupplier && supplierSummary.length > 1;
+
   return (
     <div>
       <h1 className="text-2xl font-bold mb-1">Delivery reconciliation</h1>
@@ -273,6 +279,65 @@ export default function ReconciliationPage() {
                 value={totals.fulfilledOrders}
                 tone="text-gray-900"
               />
+            </div>
+          )}
+
+          {showSupplierSummary && (
+            <div className="mb-8">
+              <h2 className="text-sm font-semibold text-gray-600 mb-2">
+                By supplier{" "}
+                <span className="font-normal text-gray-400">
+                  (biggest shortfall first)
+                </span>
+              </h2>
+              <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-gray-50 text-left text-gray-500 text-xs uppercase">
+                      <th className="px-4 py-3">Supplier</th>
+                      <th className="px-4 py-3 text-right">Orders</th>
+                      <th className="px-4 py-3 text-right">Ordered</th>
+                      <th className="px-4 py-3 text-right">Live</th>
+                      <th className="px-4 py-3 text-right">Wrong anchor</th>
+                      <th className="px-4 py-3 text-right">Missing</th>
+                      <th className="px-4 py-3 text-right">Fulfilled</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {supplierSummary.map((s) => (
+                      <tr key={s.supplier} className="border-t border-gray-100">
+                        <td className="px-4 py-2.5 font-medium">{s.supplier}</td>
+                        <td className="px-4 py-2.5 text-right text-gray-600">
+                          {s.orders}
+                        </td>
+                        <td className="px-4 py-2.5 text-right">{s.ordered}</td>
+                        <td className="px-4 py-2.5 text-right text-green-700">
+                          {s.live}
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          {s.wrongAnchor ? (
+                            <span className="text-amber-600">{s.wrongAnchor}</span>
+                          ) : (
+                            <span className="text-gray-400">0</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          {s.missing ? (
+                            <span className="text-red-600 font-medium">
+                              {s.missing}
+                            </span>
+                          ) : (
+                            <span className="text-gray-400">0</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 text-right text-gray-600">
+                          {s.fulfilledOrders}/{s.orders}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 

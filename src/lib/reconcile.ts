@@ -53,6 +53,72 @@ export interface OrderReconciliation {
   lines: LineReconciliation[];
 }
 
+/** One supplier's delivery accountability rollup, derived from per-order
+ *  reconciliation results. */
+export interface SupplierDeliverySummary {
+  supplier: string;
+  /** orders that actually ordered links (lineCount > 0) */
+  orders: number;
+  ordered: number;
+  delivered: number;
+  live: number;
+  missing: number;
+  wrongAnchor: number;
+  fulfilledOrders: number;
+}
+
+/** Shape of a per-order reconciliation result as the API returns it. */
+export interface OrderResultRow {
+  supplier: string | null;
+  ordered: number;
+  delivered: number;
+  live: number;
+  missing: number;
+  wrongAnchor: number;
+  fulfilled: boolean;
+  lineCount: number;
+}
+
+/**
+ * Group per-order reconciliation results by supplier — "who owes us what".
+ * Traffic-only orders (no lines) don't count toward a supplier's order total or
+ * fulfilled count. Sorted by biggest shortfall first.
+ */
+export function summarizeBySupplier(
+  rows: OrderResultRow[]
+): SupplierDeliverySummary[] {
+  const bySupplier = new Map<string, SupplierDeliverySummary>();
+  for (const r of rows) {
+    const key = r.supplier ?? "Unassigned";
+    let s = bySupplier.get(key);
+    if (!s) {
+      s = {
+        supplier: key,
+        orders: 0,
+        ordered: 0,
+        delivered: 0,
+        live: 0,
+        missing: 0,
+        wrongAnchor: 0,
+        fulfilledOrders: 0,
+      };
+      bySupplier.set(key, s);
+    }
+    s.ordered += r.ordered;
+    s.delivered += r.delivered;
+    s.live += r.live;
+    s.missing += r.missing;
+    s.wrongAnchor += r.wrongAnchor;
+    if (r.lineCount > 0) {
+      s.orders += 1;
+      if (r.fulfilled) s.fulfilledOrders += 1;
+    }
+  }
+  return Array.from(bySupplier.values()).sort(
+    (a, b) => b.missing - a.missing || b.ordered - a.ordered
+  );
+}
+
 /** Registrable-ish host from a URL: lowercase, no protocol/path, no www. */
 export function domainOf(url: string | null | undefined): string {
   if (!url) return "";

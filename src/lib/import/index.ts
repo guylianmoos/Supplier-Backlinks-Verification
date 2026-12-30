@@ -59,6 +59,15 @@ export async function processUpload(
   // normalized to the same { name, data[][] } shape here.
   const sheets = await readSheets(buffer, filename);
 
+  // A reader returning no sheets means nothing could be read — most often a
+  // scanned PDF (images, no text layer) or a .docx with neither tables nor
+  // links. Fail with a clear message instead of creating an empty batch.
+  if (sheets.length === 0) {
+    throw new Error(
+      "No readable tables or links were found in this file. A scanned/image-only PDF has no text to extract — re-export it as a text-based PDF or a spreadsheet."
+    );
+  }
+
   // Load remembered column mappings for this supplier, to rescue sheets that
   // automatic detection can't classify (e.g. supplier renamed its columns).
   const savedMappings = supplierId

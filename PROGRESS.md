@@ -35,6 +35,25 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 39 — Low-yield import guard + per-supplier delivery rollup (done)
+
+- Hardening of iteration 38: a scanned/image-only PDF (or an empty .docx)
+  produced a silent empty preview. `processUpload` now throws a clear message
+  when the reader yields zero sheets ("…a scanned/image-only PDF has no text to
+  extract…") before any batch is created, so the upload page shows a useful
+  error. Verified: an empty .docx → `readSheets` returns 0 sheets.
+- New per-supplier accountability rollup — the delivery-vs-ordered question is
+  ultimately "which supplier owes us what". `summarizeBySupplier` (pure, in
+  `src/lib/reconcile.ts`) groups per-order results by supplier (traffic-only
+  0-line orders don't count toward order/fulfilled totals) and sorts by biggest
+  shortfall. Rendered as a "By supplier" table on the reconciliation page, shown
+  only in the all-suppliers view with >1 supplier.
+- Test: `summarizeBySupplier` unit test (grouping, 0-line handling, sort).
+- Verified in-browser (temp 2nd-supplier order, then removed): table renders two
+  rows sorted by missing desc; correctly hidden when only one supplier has
+  orders. No console errors.
+- Gate green: typecheck, lint, build, 85 unit + 33 integration tests.
+
 ## Iteration 38 — Read Word, PDF and Google Sheets documents (done)
 
 - User directive: "Het moet documenten kunnen lezen." Chosen formats (asked):

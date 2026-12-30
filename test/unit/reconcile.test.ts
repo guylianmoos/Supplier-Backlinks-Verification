@@ -13,7 +13,31 @@ import {
   reconcileOrder,
   type PlacementInput,
   type OrderLineInput,
+  summarizeBySupplier,
 } from "../../src/lib/reconcile";
+
+test("summarizeBySupplier groups and sorts by biggest shortfall", () => {
+  const rows = [
+    { supplier: "A", ordered: 10, delivered: 8, live: 8, missing: 2, wrongAnchor: 1, fulfilled: false, lineCount: 1 },
+    { supplier: "A", ordered: 5, delivered: 5, live: 5, missing: 0, wrongAnchor: 0, fulfilled: true, lineCount: 1 },
+    { supplier: "B", ordered: 20, delivered: 0, live: 0, missing: 20, wrongAnchor: 0, fulfilled: false, lineCount: 2 },
+    // traffic-only order: counts toward totals but not order/fulfilled counts
+    { supplier: "B", ordered: 0, delivered: 0, live: 0, missing: 0, wrongAnchor: 0, fulfilled: true, lineCount: 0 },
+    { supplier: null, ordered: 3, delivered: 3, live: 3, missing: 0, wrongAnchor: 0, fulfilled: true, lineCount: 1 },
+  ];
+  const out = summarizeBySupplier(rows);
+  // B has the biggest shortfall → first
+  assert.equal(out[0].supplier, "B");
+  assert.equal(out[0].missing, 20);
+  assert.equal(out[0].orders, 1); // the 0-line order is not counted
+  assert.equal(out[0].fulfilledOrders, 0);
+  const a = out.find((s) => s.supplier === "A")!;
+  assert.deepEqual(
+    [a.ordered, a.live, a.missing, a.orders, a.fulfilledOrders, a.wrongAnchor],
+    [15, 13, 2, 2, 1, 1]
+  );
+  assert.ok(out.some((s) => s.supplier === "Unassigned"));
+});
 
 test("domainOf strips protocol/www/path", () => {
   assert.equal(domainOf("https://www.25yearslatersite.com/ca/guides/"), "25yearslatersite.com");
