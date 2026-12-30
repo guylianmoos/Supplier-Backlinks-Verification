@@ -35,6 +35,20 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 40 — Verify PDF runtime + lock document reading with integration tests (done)
+
+- Verified the PDF reader actually runs (it had only been exercised via the pure
+  `pdfTextToRows` unit test). Generated a minimal valid PDF (correct xref) and
+  ran it through `readSheets` → pdf-parse v2 extracted the text in Node and
+  produced `[["Live Link","Anchor"],["https://…","best casino anchor"]]`. No
+  runtime error — the shipped PDF path works, no fix needed.
+- Added `test/integration/document-import.test.ts` (3 tests) running a real
+  in-memory `.docx` through the full `processUpload → dedup → confirm` pipeline:
+  a table imports as placements, an identical re-upload dedupes to zero, and a
+  no-table/no-link document is rejected with the clear guard message and leaves
+  no batch behind.
+- Gate green: typecheck, lint, build, 85 unit + 36 integration tests.
+
 ## Iteration 39 — Low-yield import guard + per-supplier delivery rollup (done)
 
 - Hardening of iteration 38: a scanned/image-only PDF (or an empty .docx)
