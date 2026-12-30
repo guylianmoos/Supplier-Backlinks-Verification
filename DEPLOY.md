@@ -86,6 +86,25 @@ surface automatically. Example weekly crontab entry:
 past their freshness window, so repeated runs are cheap. Freshness windows and
 batch size are configurable in-app on the Verification page.
 
+### Hosted (Vercel Cron / any HTTP scheduler)
+
+The app ships a `vercel.json` cron that calls `GET /api/cron/verify` every 6
+hours. Set a `CRON_SECRET` env var; Vercel Cron sends it automatically as
+`Authorization: Bearer $CRON_SECRET`, and the endpoint **fails closed** if the
+secret is unset (no unauthenticated sweeps). Each tick processes a bounded batch
+(default 25 placements per check type, set on the Verification page's
+*Scheduled re-verification* card) so it stays within the serverless time limit;
+the next tick continues from the stalest remaining placements.
+
+Any other scheduler works too:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" https://<host>/api/cron/verify
+```
+
+Admins can trigger a sweep on demand (and enable/disable the schedule) from the
+same card.
+
 ## 6. Upgrades
 
 ```bash

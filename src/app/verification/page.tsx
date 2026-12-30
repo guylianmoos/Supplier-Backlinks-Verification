@@ -44,6 +44,7 @@ export default function VerificationPage() {
   const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [showSettings, setShowSettings] = useState(false);
+  const [sweeping, setSweeping] = useState(false);
 
   const loadSettings = useCallback(() => {
     fetch("/api/settings")
@@ -129,6 +130,53 @@ export default function VerificationPage() {
       setRunning(false);
     }
   };
+
+  const handleSweep = async () => {
+    setSweeping(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/cron/verify", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Sweep failed");
+      loadStats();
+      loadSettings();
+      if (data.skipped) {
+        alert("Scheduled verification is currently disabled.");
+        return;
+      }
+      const summary = Object.entries(data.results || {})
+        .map(([type, r]: [string, unknown]) => {
+          const x = r as {
+            completed: number;
+            passed: number;
+            failed: number;
+            errors: number;
+          };
+          return `${type}: ${x.completed} checked (${x.passed} passed, ${x.failed} failed, ${x.errors} errors)`;
+        })
+        .join("\n");
+      alert("Scheduled sweep complete:\n" + (summary || "nothing was due"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sweep failed");
+    } finally {
+      setSweeping(false);
+    }
+  };
+
+  const cronEnabled = (settings["verification.cronEnabled"] ?? "true") !== "false";
+  const cronCap = settings["verification.cronMaxPlacements"] || "25";
+  const lastCronRun = settings["verification.lastCronRun"];
+  let lastCronSummary: Record<
+    string,
+    { completed: number; passed: number; failed: number; errors: number }
+  > | null = null;
+  try {
+    lastCronSummary = settings["verification.lastCronSummary"]
+      ? JSON.parse(settings["verification.lastCronSummary"])
+      : null;
+  } catch {
+    lastCronSummary = null;
+  }
 
   return (
     <div>
@@ -334,6 +382,117 @@ export default function VerificationPage() {
             </div>
           </div>
         )}
+      </div>
+
+      {/* Scheduled re-verification */}
+      <div className="bg-white rounded-lg border border-gray-200 p-4 mb-6">
+        <div className="flex items-center justify-between mb-2">
+          <h2 className="font-semibold">Scheduled re-verification</h2>
+          <span
+            className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${
+              cronEnabled
+                ? "bg-green-100 text-green-700"
+                : "bg-gray-100 text-gray-600"
+            }`}
+          >
+            {cronEnabled ? "Enabled" : "Disabled"}
+          </span>
+        </div>
+        <p className="text-xs text-gray-500">
+          A scheduler calls{" "}
+          <code className="bg-gray-100 px-1 rounded">/api/cron/verify</code>{" "}
+          (every 6&nbsp;hours via Vercel Cron, authenticated by{" "}
+          <code className="bg-gray-100 px-1 rounded">CRON_SECRET</code>) and
+          re-checks up to{" "}
+          <span className="font-medium text-gray-700">{cronCap}</span>{" "}
+          placements per check type, stalest first, honouring the freshness
+          windows above.
+        </p>
+
+        <div className="mt-2 text-xs text-gray-600">
+          {lastCronRun ? (
+            <>
+              <span className="text-gray-500">Last sweep:</span>{" "}
+              {new Date(lastCronRun).toLocaleString()}
+              {lastCronSummary && (
+                <span className="text-gray-500">
+                  {" — "}
+                  {Object.entries(lastCronSummary)
+                    .map(
+                      ([t, s]) =>
+                        `${t} ${s.completed} checked (${s.passed}✓ ${s.failed}✗ ${s.errors}!)`
+                    )
+                    .join(", ")}
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="text-gray-500">No sweep has run yet.</span>
+          )}
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-end gap-4">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={cronEnabled}
+              onChange={async (e) => {
+                const next = { ...settings, "verification.cronEnabled": e.target.checked ? "true" : "false" };
+                setSettings(next);
+                await fetch("/api/settings", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    "verification.cronEnabled": next["verification.cronEnabled"],
+                  }),
+                });
+                loadSettings();
+              }}
+              className="rounded"
+            />
+            <span>Enable scheduled sweeps</span>
+          </label>
+          <div>
+            <label
+              htmlFor="cron-cap"
+              className="block text-xs text-gray-500 mb-1"
+            >
+              Max placements per tick
+            </label>
+            <input
+              id="cron-cap"
+              type="number"
+              min={1}
+              max={500}
+              value={cronCap}
+              onChange={(e) =>
+                setSettings((prev) => ({
+                  ...prev,
+                  "verification.cronMaxPlacements": e.target.value,
+                }))
+              }
+              onBlur={async () => {
+                await fetch("/api/settings", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    "verification.cronMaxPlacements": cronCap,
+                  }),
+                });
+                loadSettings();
+              }}
+              className="w-28 border border-gray-300 rounded px-3 py-1.5 text-sm"
+            />
+          </div>
+          <button
+            onClick={handleSweep}
+            disabled={sweeping}
+            className="border border-gray-300 text-gray-700 px-4 py-1.5 rounded-lg text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
+            title="Run a scheduled-style sweep right now"
+          >
+            {sweeping ? "Sweeping…" : "Run sweep now"}
+          </button>
+        </div>
       </div>
 
       {/* Recent Results */}

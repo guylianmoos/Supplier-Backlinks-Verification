@@ -91,6 +91,7 @@ when their keys are absent.
 | `AUTH_SECRET`     | prod     | Secret used to sign JWT session tokens. Set a strong value.    |
 | `SERPAPI_API_KEY` | no       | Enables Google indexability checks via SerpApi.                |
 | `AHREFS_API_KEY`  | no       | Enables Ahrefs backlink discovery.                             |
+| `CRON_SECRET`     | prod     | Shared secret authorizing the scheduled re-verification endpoint (`GET /api/cron/verify`). Required for the cron to run unattended. |
 
 Without `AUTH_SECRET` a development default is used — never rely on that in
 production.
@@ -134,7 +135,21 @@ From the **Verification** page, pick which checks to run (live / Google /
 Ahrefs) and a batch size, then start a run. Recheck freshness (per check type)
 and batch size are configurable from the same page and stored in the database.
 
-For headless/scheduled re-verification use `npm run verify` (see **Scripts**).
+### Scheduled "always-on" re-verification
+
+The **Scheduled re-verification** card on the Verification page drives an
+automatic sweep: `GET /api/cron/verify` re-checks a bounded batch of the
+stalest (and never-checked / errored) placements across all three check types,
+honouring the freshness windows. `vercel.json` registers it with Vercel Cron
+every 6 hours; the call is authenticated by `CRON_SECRET`
+(`Authorization: Bearer $CRON_SECRET`). Each tick is capped (default 25
+placements per check type, configurable from the card) so it fits a serverless
+time limit — the next tick continues where it left off. Admins can also trigger
+a sweep on demand with **Run sweep now**, and toggle the schedule on/off.
+
+Not on Vercel? Point any scheduler at the same endpoint, e.g.
+`curl -H "Authorization: Bearer $CRON_SECRET" https://<host>/api/cron/verify`,
+or use `npm run verify` locally (see **Scripts**).
 
 ## Deployment
 

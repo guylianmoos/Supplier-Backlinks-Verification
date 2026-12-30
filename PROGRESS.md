@@ -35,6 +35,36 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 34 — Scheduled "always-on" re-verification (done)
+
+- User directive: the system must *always* keep checking every backlink, not
+  just on a manual button press.
+- The engine already re-checks on freshness (`runVerificationQueue` pulls
+  unknown/errored/stale placements). The gap was an unattended, safe trigger.
+- Added:
+  - `maxPlacements` cap on `runVerificationQueue` / `getPlacementsNeedingCheck`
+    (stalest-first `take`, clamped 1–500) so a serverless tick is bounded and
+    the next tick continues where it left off.
+  - `src/lib/verification/cron.ts`: pure `isCronAuthorized` / `extractBearer` /
+    `constantTimeEqual`. Fails closed — no `CRON_SECRET` ⇒ no bearer ever
+    authorizes. `test/unit/cron.test.ts` (3 tests).
+  - `GET|POST /api/cron/verify`: authorized by the cron secret
+    (`Authorization: Bearer $CRON_SECRET`, how Vercel Cron calls it) **or** an
+    admin session (for on-demand sweeps). Honors a `verification.cronEnabled`
+    toggle, caps per `verification.cronMaxPlacements` (default 25), runs all
+    three checks, and records `lastCronRun` + `lastCronSummary`. `maxDuration=60`.
+  - `vercel.json`: Vercel Cron every 6 h → `/api/cron/verify`.
+  - Verification page: a *Scheduled re-verification* card — enabled badge, plain
+    explanation, last-sweep summary, enable toggle, per-tick cap, and a **Run
+    sweep now** button (admin).
+  - README + DEPLOY docs for `CRON_SECRET` and the endpoint.
+- Verified in-browser: unauthenticated POST → 401 (fail-closed); admin POST →
+  200 running a bounded sweep; dead external URLs resolved to **error** (not
+  "dead"/"failed") per the domain rule; card shows the last sweep + cap.
+- Gate green: typecheck, lint, build, 74 unit + 33 integration tests.
+- Next: wire the owner's real AHREFS_API_KEY / SERPAPI_API_KEY so sweeps light
+  up live/Google/Ahrefs; optional CI actions v5 bump.
+
 ## Iteration 33 — Surface Ahrefs + Google evidence in the placements UI (done)
 
 - User directive: show the verification evidence (anchor texts, indexation,

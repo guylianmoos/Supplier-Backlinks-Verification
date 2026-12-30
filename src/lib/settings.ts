@@ -6,6 +6,9 @@ const DEFAULTS: Record<string, string> = {
   "freshness.ahrefs": "336",
   "verification.batchSize": "10",
   "verification.delayMs": "1000",
+  // Scheduled re-verification sweep (driven by GET /api/cron/verify).
+  "verification.cronEnabled": "true",
+  "verification.cronMaxPlacements": "25",
 };
 
 export async function getSetting(key: string): Promise<string> {

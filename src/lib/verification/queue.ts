@@ -10,6 +10,10 @@ interface QueueOptions {
   placementIds?: string[];
   freshnessHours?: number;
   batchSize?: number;
+  /** Cap on how many placements a single run processes per check type. Keeps a
+   *  scheduled/serverless tick bounded; the next tick picks up the rest
+   *  (stalest first). Defaults to 500. */
+  maxPlacements?: number;
   supplierId?: string;
   projectId?: string;
   onProgress?: (progress: VerificationProgress) => void;
@@ -43,7 +47,8 @@ export async function runVerificationQueue(
       freshnessHours,
       placementIds,
       supplierId,
-      projectId
+      projectId,
+      options.maxPlacements
     );
 
     const progress: VerificationProgress = {
@@ -174,7 +179,8 @@ async function getPlacementsNeedingCheck(
   freshnessHours: number,
   specificIds?: string[],
   supplierId?: string,
-  projectId?: string
+  projectId?: string,
+  maxPlacements?: number
 ): Promise<PlacementToCheck[]> {
   const freshnessCutoff = new Date(
     Date.now() - freshnessHours * 60 * 60 * 1000
@@ -223,7 +229,9 @@ async function getPlacementsNeedingCheck(
     orderBy: [
       { lastCheckedAt: { sort: "asc", nulls: "first" } },
     ],
-    take: 500,
+    // Bound the batch; stalest (and never-checked) placements come first, so a
+    // capped run always makes progress and the next run continues from there.
+    take: Math.max(1, Math.min(maxPlacements ?? 500, 500)),
   });
 }
 
