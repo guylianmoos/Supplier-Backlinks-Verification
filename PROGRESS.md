@@ -35,6 +35,20 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 37 — CSV export on the reconciliation page (done)
+
+- Reconciliation had no export, unlike Placements/Compliance. Added a
+  filter-aware **Export CSV** button that writes one row per order line —
+  order / supplier / project / orderDate / target / anchor / ordered /
+  delivered / live / wrongAnchor / missing — a concrete "what's still owed"
+  report to send a supplier. Uses `csvCell` (RFC-4180 + formula-injection
+  safe), respects the active supplier/project filter, and is disabled when no
+  lines are shown. No extra fetch (exports the already-loaded data).
+- Verified in-browser by capturing the blob: 120 rows with correct header and
+  real shortfall values (ordered 20 / delivered 0 / missing 20); no console
+  errors.
+- Gate green: typecheck, lint, build, 74 unit + 33 integration tests.
+
 ## Iteration 36 — Supplier/project filters on the reconciliation page (done)
 
 - The /api/reconciliation route already accepted `supplierId`/`projectId` but

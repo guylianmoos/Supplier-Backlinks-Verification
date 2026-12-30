@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { csvCell } from "@/lib/csv";
 
 interface LineRec {
   orderLineId: string;
@@ -121,6 +122,60 @@ export default function ReconciliationPage() {
   const selectCls =
     "px-2 py-1.5 rounded-lg text-xs border border-gray-300 bg-white";
 
+  // Export the currently-shown (filter-scoped) reconciliation as one CSV row
+  // per order line — a concrete "what's still owed" report to send a supplier.
+  function exportCsv() {
+    const header = [
+      "order",
+      "supplier",
+      "project",
+      "orderDate",
+      "target",
+      "anchor",
+      "ordered",
+      "delivered",
+      "live",
+      "wrongAnchor",
+      "missing",
+    ];
+    const lines = [header.join(",")];
+    for (const o of orders) {
+      const orderLabel =
+        o.externalRef ||
+        (o.orderDate ? new Date(o.orderDate).toISOString().slice(0, 10) : o.orderId);
+      for (const l of o.lines) {
+        lines.push(
+          [
+            orderLabel,
+            o.supplier,
+            o.project,
+            o.orderDate ? new Date(o.orderDate).toISOString().slice(0, 10) : "",
+            l.target,
+            l.anchor,
+            l.ordered,
+            l.delivered,
+            l.live,
+            l.wrongAnchor,
+            l.missing,
+          ]
+            .map(csvCell)
+            .join(",")
+        );
+      }
+    }
+    const blob = new Blob([lines.join("\n") + "\n"], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `reconciliation-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const lineCount = orders.reduce((n, o) => n + o.lines.length, 0);
+
   return (
     <div>
       <h1 className="text-2xl font-bold mb-1">Delivery reconciliation</h1>
@@ -178,6 +233,14 @@ export default function ReconciliationPage() {
             Clear filters
           </button>
         )}
+        <button
+          onClick={exportCsv}
+          disabled={lineCount === 0}
+          className="ml-auto px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-50"
+          title="Download the shown reconciliation as CSV (one row per order line)"
+        >
+          Export CSV
+        </button>
       </div>
 
       {error ? (
