@@ -114,7 +114,11 @@ production.
 
 ## Importing a file
 
-1. Go to **Upload**, pick a supplier (or create one), and drop an `.xlsx`/`.csv`.
+1. Go to **Upload**, pick a supplier (or create one), and drop a file. Supported
+   formats: Excel (`.xlsx`/`.xls`), CSV, **Word (`.docx`)** and **PDF** — or paste
+   a **Google Sheets** share link (shared as "Anyone with the link"). Word tables
+   and PDF tables/links are normalized into the same rows as a spreadsheet, so
+   dedup/verification work identically regardless of source format.
 2. Review the **preview** — new / existing / changed / duplicate / excluded
    (traffic orders) / awaiting-delivery counts, per sheet.
 3. **Confirm** to commit. New placements are queued for verification and scanned

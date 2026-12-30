@@ -35,6 +35,30 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 38 — Read Word, PDF and Google Sheets documents (done)
+
+- User directive: "Het moet documenten kunnen lezen." Chosen formats (asked):
+  PDF, Word (.docx), and Google Sheets links. (Plain text declined.)
+- Design: every input is normalized to the existing `{ name, data[][] }` sheet
+  shape, so one classify → extract → dedup pipeline handles all formats.
+  `src/lib/import/readers/`:
+  - `gsheet.ts` (pure): `parseGoogleSheetUrl` (host-locked to docs.google.com →
+    also the SSRF guard) + `googleSheetCsvUrl`.
+  - `docx.ts`: unzip via `fflate`, pure `extractTablesFromDocumentXml`
+    (`<w:tbl>`→rows) and `extractLinksFromDocumentXml` (URL fallback).
+  - `pdf.ts`: lazy `pdf-parse` v2 — `getTable()` first, else pure
+    `pdfTextToRows` scanning text for URLs (+line as anchor).
+  - `index.ts`: `readSheets(buffer, filename)` dispatches by extension.
+  - `processUpload` now calls `readSheets` instead of reading XLSX directly.
+- Upload route: a `googleSheetUrl` field is fetched as CSV (host-validated) and
+  run through the same pipeline. Upload page: accepts `.docx`/`.pdf`, drag-drop
+  filter widened, and a "Import from a Google Sheets link" field added.
+- Deps added: `fflate`, `pdf-parse`.
+- Tests: `test/unit/readers.test.ts` (10) for the pure parsers. Verified a real
+  .docx zip end-to-end via `readSheets` → correct sheet rows; upload UI renders
+  the new formats + link field; non-Google link → 400 (SSRF-safe).
+- Gate green: typecheck, lint, build, 84 unit + 33 integration tests.
+
 ## Iteration 37 — CSV export on the reconciliation page (done)
 
 - Reconciliation had no export, unlike Placements/Compliance. Added a

@@ -83,6 +83,7 @@ export default function UploadPage() {
   const [newSupplierName, setNewSupplierName] = useState("");
   const [expandedCategory, setExpandedCategory] = useState<string | null>("new");
   const [error, setError] = useState<string | null>(null);
+  const [googleSheetUrl, setGoogleSheetUrl] = useState("");
 
   useEffect(() => {
     Promise.all([
@@ -96,11 +97,8 @@ export default function UploadPage() {
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
-    const droppedFiles = Array.from(e.dataTransfer.files).filter(
-      (f) =>
-        f.name.endsWith(".xlsx") ||
-        f.name.endsWith(".xls") ||
-        f.name.endsWith(".csv")
+    const droppedFiles = Array.from(e.dataTransfer.files).filter((f) =>
+      /\.(xlsx|xls|csv|pdf|docx)$/i.test(f.name)
     );
     setFiles((prev) => [...prev, ...droppedFiles]);
   }, []);
@@ -115,7 +113,7 @@ export default function UploadPage() {
   );
 
   const handleUpload = async () => {
-    if (files.length === 0) return;
+    if (files.length === 0 && !googleSheetUrl.trim()) return;
     setUploading(true);
     setError(null);
 
@@ -123,6 +121,9 @@ export default function UploadPage() {
       const formData = new FormData();
       for (const file of files) {
         formData.append("files", file);
+      }
+      if (googleSheetUrl.trim()) {
+        formData.append("googleSheetUrl", googleSheetUrl.trim());
       }
       if (selectedSupplier) {
         formData.append("supplierId", selectedSupplier);
@@ -413,13 +414,16 @@ export default function UploadPage() {
         onDragOver={(e) => e.preventDefault()}
         className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center hover:border-blue-400 transition-colors"
       >
-        <p className="text-gray-500 mb-4">
-          Drag & drop Excel files here, or click to browse
+        <p className="text-gray-500 mb-1">
+          Drag & drop files here, or click to browse
+        </p>
+        <p className="text-gray-400 text-xs mb-4">
+          Excel (.xlsx/.xls), CSV, Word (.docx) and PDF
         </p>
         <input
           type="file"
           multiple
-          accept=".xlsx,.xls,.csv"
+          accept=".xlsx,.xls,.csv,.pdf,.docx"
           onChange={handleFileSelect}
           className="hidden"
           id="file-input"
@@ -430,6 +434,35 @@ export default function UploadPage() {
         >
           Browse Files
         </label>
+      </div>
+
+      <div className="mt-4 bg-white rounded-lg border border-gray-200 p-4">
+        <label
+          htmlFor="gsheet-url"
+          className="block text-sm font-medium mb-1"
+        >
+          …or import from a Google Sheets link
+        </label>
+        <p className="text-xs text-gray-400 mb-2">
+          The sheet must be shared as “Anyone with the link” (Viewer).
+        </p>
+        <div className="flex gap-2">
+          <input
+            id="gsheet-url"
+            type="url"
+            value={googleSheetUrl}
+            onChange={(e) => setGoogleSheetUrl(e.target.value)}
+            placeholder="https://docs.google.com/spreadsheets/d/…"
+            className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm"
+          />
+          <button
+            onClick={handleUpload}
+            disabled={uploading || !googleSheetUrl.trim()}
+            className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+          >
+            {uploading ? "Processing…" : "Import link"}
+          </button>
+        </div>
       </div>
 
       {files.length > 0 && (

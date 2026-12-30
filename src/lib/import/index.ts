@@ -1,6 +1,6 @@
-import * as XLSX from "xlsx";
 import * as crypto from "crypto";
 import { classifySheet } from "./detect-file-type";
+import { readSheets } from "./readers";
 import { extractRows } from "./row-extractor";
 import { deduplicateRows } from "./dedup-engine";
 import { normalizeUrl } from "./url-normalize";
@@ -55,7 +55,9 @@ export async function processUpload(
     where: { fileHash, status: "confirmed" },
   });
 
-  const wb = XLSX.read(buffer, { type: "buffer" });
+  // Read the document into sheets. Spreadsheets, Word (.docx) and PDF are all
+  // normalized to the same { name, data[][] } shape here.
+  const sheets = await readSheets(buffer, filename);
 
   // Load remembered column mappings for this supplier, to rescue sheets that
   // automatic detection can't classify (e.g. supplier renamed its columns).
@@ -66,13 +68,7 @@ export async function processUpload(
   const allSheets: SheetClassification[] = [];
   const allExtracted: ExtractedRow[] = [];
 
-  for (const sheetName of wb.SheetNames) {
-    const ws = wb.Sheets[sheetName];
-    const data: unknown[][] = XLSX.utils.sheet_to_json(ws, {
-      header: 1,
-      defval: "",
-    });
-
+  for (const { name: sheetName, data } of sheets) {
     let classification = classifySheet(sheetName, data);
 
     // Fallback: apply a remembered mapping when detection failed.
