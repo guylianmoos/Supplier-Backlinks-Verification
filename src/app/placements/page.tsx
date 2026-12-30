@@ -459,20 +459,214 @@ export default function PlacementsPage() {
   );
 }
 
-function summariseEvidence(evidence: string | null): string {
-  if (!evidence) return "—";
+function parseEvidence(evidence: string | null): Record<string, unknown> | null {
+  if (!evidence) return null;
   try {
-    const e = JSON.parse(evidence) as Record<string, unknown>;
-    if (typeof e.reason === "string") return e.reason;
-    if (typeof e.note === "string") return e.note;
-    if (typeof e.targetFound === "boolean")
-      return `target link ${e.targetFound ? "found" : "missing"}`;
-    if (typeof e.found === "boolean") return `found: ${e.found}`;
-    if (typeof e.httpStatus === "number") return `HTTP ${e.httpStatus}`;
-    return JSON.stringify(e).slice(0, 160);
+    const e = JSON.parse(evidence);
+    return e && typeof e === "object" ? (e as Record<string, unknown>) : null;
   } catch {
-    return String(evidence).slice(0, 160);
+    return null;
   }
+}
+
+const asStr = (v: unknown): string | null => (typeof v === "string" ? v : null);
+const asNum = (v: unknown): number | null => (typeof v === "number" ? v : null);
+const asBool = (v: unknown): boolean | null =>
+  typeof v === "boolean" ? v : null;
+
+/** Dates from Ahrefs arrive as ISO or date-only strings; show just the day. */
+function fmtDate(v: unknown): string | null {
+  const s = asStr(v);
+  if (!s) return null;
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? s : d.toISOString().slice(0, 10);
+}
+
+/** One labelled fact in an evidence panel. */
+function Fact({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex gap-2">
+      <span className="text-gray-400 w-28 shrink-0">{label}</span>
+      <span className="text-gray-700">{children}</span>
+    </div>
+  );
+}
+
+function YesNo({ value, yes, no }: { value: boolean; yes: string; no: string }) {
+  return (
+    <span className={value ? "text-green-700" : "text-gray-600"}>
+      {value ? yes : no}
+    </span>
+  );
+}
+
+function AhrefsEvidence({ e }: { e: Record<string, unknown> }) {
+  const found = asBool(e.found);
+  // Not-found / unknown / error shapes carry a reason instead of a match.
+  if (found !== true) {
+    const reason = asStr(e.reason);
+    const rows = asNum(e.rowsReturned);
+    return (
+      <div className="space-y-1">
+        <div className="text-gray-600">
+          {found === false
+            ? "No matching live backlink found in Ahrefs"
+            : reason || "Not checked"}
+        </div>
+        {found === false && reason && (
+          <div className="text-gray-500">{reason}</div>
+        )}
+        {rows != null && (
+          <div className="text-gray-400">{rows} source rows scanned</div>
+        )}
+      </div>
+    );
+  }
+
+  const anchorMatch = asBool(e.anchorMatch);
+  const exact = asBool(e.anchorExactMatch);
+  const expected = asStr(e.expectedAnchor);
+  const ahrefsAnchor = asStr(e.ahrefsAnchor);
+  const dofollow = asBool(e.isDofollow);
+  const dr = asNum(e.domainRatingSource);
+  const firstSeen = fmtDate(e.firstSeen);
+  const lastSeen = fmtDate(e.lastSeen);
+  const httpCode = asNum(e.sourceHttpCode);
+  const linkType = asStr(e.linkType);
+
+  let anchorChip: React.ReactNode;
+  if (expected == null) {
+    anchorChip = (
+      <span className="text-gray-500">no anchor was ordered</span>
+    );
+  } else if (anchorMatch) {
+    anchorChip = (
+      <span className="text-green-700">
+        matches{exact ? " (exact)" : " (contains)"}
+      </span>
+    );
+  } else {
+    anchorChip = <span className="text-amber-600">differs from order</span>;
+  }
+
+  return (
+    <div className="space-y-1">
+      <div className="text-green-700 font-medium">Live in Ahrefs</div>
+      <Fact label="Anchor">
+        {anchorChip}
+        {expected != null && (
+          <span className="text-gray-500">
+            {" "}
+            — ordered “{expected || "∅"}”, found “{ahrefsAnchor ?? "∅"}”
+          </span>
+        )}
+        {expected == null && ahrefsAnchor != null && (
+          <span className="text-gray-500"> — found “{ahrefsAnchor}”</span>
+        )}
+      </Fact>
+      <Fact label="Link type">
+        {dofollow == null ? (
+          linkType || "—"
+        ) : (
+          <YesNo value={dofollow} yes="Dofollow" no="Nofollow" />
+        )}
+      </Fact>
+      {dr != null && <Fact label="Source DR">{dr}</Fact>}
+      {firstSeen && <Fact label="First seen">{firstSeen}</Fact>}
+      {lastSeen && <Fact label="Last seen">{lastSeen}</Fact>}
+      {httpCode != null && httpCode > 0 && (
+        <Fact label="Source HTTP">{httpCode}</Fact>
+      )}
+    </div>
+  );
+}
+
+function GoogleEvidence({ e }: { e: Record<string, unknown> }) {
+  const found = asBool(e.found);
+  if (found == null) {
+    return (
+      <div className="text-gray-600">{asStr(e.reason) || "Not checked"}</div>
+    );
+  }
+  const total = asNum(e.totalResults);
+  const top = Array.isArray(e.topResults)
+    ? (e.topResults as { link?: string; title?: string }[])
+    : [];
+  return (
+    <div className="space-y-1">
+      <div className={found ? "text-green-700 font-medium" : "text-red-700 font-medium"}>
+        {found ? "Indexed by Google" : "Not found in Google index"}
+      </div>
+      {total != null && (
+        <Fact label="Results">{total.toLocaleString()} total</Fact>
+      )}
+      {top.length > 0 && (
+        <Fact label="Top result">
+          <a
+            href={top[0].link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-600 hover:underline break-all"
+          >
+            {top[0].title || top[0].link}
+          </a>
+        </Fact>
+      )}
+    </div>
+  );
+}
+
+function LiveEvidence({ e }: { e: Record<string, unknown> }) {
+  const targetFound = asBool(e.targetFound);
+  const http = asNum(e.httpStatus);
+  const anchor = asStr(e.anchor);
+  const reason = asStr(e.reason);
+  if (targetFound == null && reason) {
+    return <div className="text-gray-600">{reason}</div>;
+  }
+  return (
+    <div className="space-y-1">
+      {targetFound != null && (
+        <Fact label="Target link">
+          <YesNo value={targetFound} yes="Found on page" no="Missing" />
+        </Fact>
+      )}
+      {anchor != null && <Fact label="Anchor on page">“{anchor}”</Fact>}
+      {http != null && <Fact label="HTTP">{http}</Fact>}
+      {reason && <Fact label="Note">{reason}</Fact>}
+    </div>
+  );
+}
+
+function GenericEvidence({ e }: { e: Record<string, unknown> }) {
+  const reason = asStr(e.reason) || asStr(e.note);
+  if (reason) return <div className="text-gray-600">{reason}</div>;
+  return (
+    <div className="text-gray-500 break-all">
+      {JSON.stringify(e).slice(0, 240)}
+    </div>
+  );
+}
+
+function EvidenceView({
+  checkType,
+  evidence,
+}: {
+  checkType: string;
+  evidence: string | null;
+}) {
+  const e = parseEvidence(evidence);
+  if (!e) return <span className="text-gray-400">No evidence recorded</span>;
+  if (checkType === "ahrefs") return <AhrefsEvidence e={e} />;
+  if (checkType === "google") return <GoogleEvidence e={e} />;
+  if (checkType === "live") return <LiveEvidence e={e} />;
+  return <GenericEvidence e={e} />;
 }
 
 function PlacementDetail({
@@ -497,34 +691,25 @@ function PlacementDetail({
       <div className="text-xs font-medium text-gray-500 mb-2">
         Verification history
       </div>
-      <table className="w-full text-xs">
-        <thead>
-          <tr className="text-left text-gray-400">
-            <th className="py-1 pr-4 font-normal">When</th>
-            <th className="py-1 pr-4 font-normal">Check</th>
-            <th className="py-1 pr-4 font-normal">Status</th>
-            <th className="py-1 font-normal">Evidence</th>
-          </tr>
-        </thead>
-        <tbody>
-          {records.map((r) => (
-            <tr key={r.id} className="border-t border-gray-200/70">
-              <td className="py-1 pr-4 text-gray-500 whitespace-nowrap">
-                {new Date(r.checkedAt).toLocaleString()}
-              </td>
-              <td className="py-1 pr-4 capitalize text-gray-600">
+      <ul className="space-y-2">
+        {records.map((r) => (
+          <li
+            key={r.id}
+            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs"
+          >
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="capitalize font-medium text-gray-700">
                 {r.checkType}
-              </td>
-              <td className="py-1 pr-4">
-                <StatusBadge status={r.status} />
-              </td>
-              <td className="py-1 text-gray-600 max-w-[480px] truncate">
-                {summariseEvidence(r.evidence)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              </span>
+              <StatusBadge status={r.status} />
+              <time className="ml-auto text-gray-400">
+                {new Date(r.checkedAt).toLocaleString()}
+              </time>
+            </div>
+            <EvidenceView checkType={r.checkType} evidence={r.evidence} />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -35,6 +35,31 @@ local `main` but are NOT pushed.** Resolve by running `git push origin main`
 once (GitHub Desktop / `gh auth login` will supply credentials). All work below
 is committed locally and ready to push.
 
+## Iteration 33 — Surface Ahrefs + Google evidence in the placements UI (done)
+
+- User directive: show the verification evidence (anchor texts, indexation,
+  dofollow, first/last seen, DR) in the UI, not just a status word.
+- The checkers already produce rich evidence JSON and `GET /api/placements/[id]`
+  already returns the full `verifications` history — the gap was purely
+  rendering: the detail panel collapsed everything to one truncated line via
+  `summariseEvidence`.
+- Rewrote the placements detail panel (`src/app/placements/page.tsx`): each
+  verification record is now a card with a dedicated, typed evidence renderer:
+  - **Ahrefs**: "Live in Ahrefs", anchor match (exact/contains/differs) with
+    ordered-vs-found anchors, Dofollow/Nofollow, source DR, first/last seen,
+    source HTTP. Not-found/unknown/error shapes show their reason + rows scanned.
+  - **Google**: Indexed / Not indexed, total results, linked top result.
+  - **Live**: target link found/missing, anchor on page, HTTP, note.
+  - Unknown shapes fall back to reason/note then a trimmed JSON dump.
+- `scripts/seed-demo-evidence.ts`: dev-only helper to populate one placement
+  with representative evidence so the rendering can be eyeballed without API
+  keys (the app has none locally). Verified in-browser: all three panels render
+  correctly (anchor "matches (exact)", Dofollow, DR 54, first/last seen, indexed
+  with 1,240 results, live target found).
+- Gate green: typecheck, lint, build, 71 unit + 33 integration tests.
+- Next: scheduled/batch "always" re-verification across the portfolio; wiring
+  real AHREFS_API_KEY/SERPAPI_API_KEY (owner-provided) to light up live checks.
+
 ## Iteration 32 — Delivery reconciliation: ordered vs delivered (done)
 
 - User directive (core goal): "we hebben gekregen wat we hebben gekocht" —
